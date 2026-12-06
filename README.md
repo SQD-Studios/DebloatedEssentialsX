@@ -60,7 +60,7 @@ We aim to not change the original API, so you can look at their wiki here:
 
 Want to help improve DebloatedEssentialsX? There are several ways you can support and contribute to the project.
 
-### Donate to EssentialsX
+### Donate to DebloatedEssentialsX
 
 Donations allow us ~~to cover the costs of our infrastructure, and also~~ to enable us to keep updating
 DebloatedEssentialsX with new
@@ -70,7 +70,7 @@ You can support us with a one-off or monthly donation via [OpenCollective](https
 
 If you can't make a donation, don't worry! There are lots of other ways to contribute:
 
-### Contributing directly to EssentialsX
+### Contributing directly to DebloatedEssentialsX
 
 * Are you a developer? We're always happy to receive bug fixes and feature additions as pull requests.
 

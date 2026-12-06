@@ -85,18 +85,3 @@ If you follow these steps correctly, GitHub will create a fork (if necessary) an
 can now sit back while we review your changes. If we need to ask questions or request further changes to your code,
 we will review your PR and post a comment on GitHub. You can respond to our reviews and comments on the GitHub website,
 and you can push new changes using `git commit` and `git push`.
-
-
-## Submitting community translations to EssentialsX
-
-EssentialsX relies on community translations for its messages in other languages. You can help translate EssentialsX on
-[Crowdin](https://translate.essentialsx.net/). You'll need a Crowdin account to translate and improve messages.
-
-If your language isn't listed or doesn't have an active proofreader, please let us know on Discord (see below).
-
-
-## Discussing EssentialsX contributions 
-
-Want to discuss something before opening a PR or translating messages? Join the
-[EssentialsX Development Discord server](https://discord.gg/CUN7qVb). Note that this server is **not for end-users** -
-if you need support with EssentialsX, you should join [MOSS](https://discord.gg/casfFyh) instead.
