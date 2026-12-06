@@ -17,28 +17,11 @@ public class ReflServerStateProvider implements ServerStateProvider {
         Object serverObject = null;
         MethodHandle isRunning = null;
 
-        final String MDFIVEMAGICLETTER;
-        if (ReflUtil.getNmsVersionObject().isHigherThanOrEqualTo(ReflUtil.V1_21_R7)) {
-            MDFIVEMAGICLETTER = "z";
-        } else if (ReflUtil.getNmsVersionObject().isHigherThanOrEqualTo(ReflUtil.V1_21_R6)) {
-            MDFIVEMAGICLETTER = "B";
-        } else if (ReflUtil.getNmsVersionObject().isHigherThanOrEqualTo(ReflUtil.V1_20_R4)) {
-            MDFIVEMAGICLETTER = "x";
-        } else if (ReflUtil.getNmsVersionObject().isHigherThanOrEqualTo(ReflUtil.V1_19_R2)) {
-            MDFIVEMAGICLETTER = "v";
-        } else if (ReflUtil.getNmsVersionObject().isHigherThanOrEqualTo(ReflUtil.V1_19_R1)) {
-            MDFIVEMAGICLETTER = "u";
-        } else if (ReflUtil.getNmsVersionObject().isHigherThanOrEqualTo(ReflUtil.V1_18_R1)) {
-            MDFIVEMAGICLETTER = "v";
-        } else {
-            MDFIVEMAGICLETTER = "isRunning";
-        }
-
         final Class<?> nmsClass = ReflUtil.getNMSClass("MinecraftServer");
         try {
             serverObject = nmsClass.getMethod("getServer").invoke(null);
             isRunning = MethodHandles.lookup().findVirtual(nmsClass,
-                    MDFIVEMAGICLETTER, //TODO jmp said he may make this better
+                    "z", //TODO jmp said he may make this better (Doubt it tho)
                     MethodType.methodType(boolean.class));
         } catch (final Exception e) {
             e.printStackTrace();

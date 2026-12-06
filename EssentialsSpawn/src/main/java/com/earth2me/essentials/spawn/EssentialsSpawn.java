@@ -4,9 +4,8 @@ import com.earth2me.essentials.EssentialsLogger;
 import com.earth2me.essentials.metrics.MetricsWrapper;
 import net.ess3.api.IEssentials;
 import net.essentialsx.api.v2.events.AsyncUserDataLoadEvent;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import org.bukkit.Location;
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandSender;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.plugin.PluginManager;
@@ -60,6 +59,14 @@ public class EssentialsSpawn extends JavaPlugin implements IEssentialsSpawn {
         }
     }
 
+    @Override
+    public void onLoad() {
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS.newHandler(event -> {
+            CommandspawnBrigadier.register(event.registrar(), this);
+            CommandsetspawnBrigadier.register(event.registrar(), this);
+        }));
+    }
+
     public static Logger getWrappedLogger() {
         try {
             return EssentialsLogger.getLoggerProvider("EssentialsSpawn");
@@ -73,10 +80,18 @@ public class EssentialsSpawn extends JavaPlugin implements IEssentialsSpawn {
     public void onDisable() {
     }
 
-    @Override
-    public boolean onCommand(final CommandSender sender, final Command command, final String commandLabel, final String[] args) {
-        metrics.markCommand(command.getName(), true);
-        return ess.onCommandEssentials(sender, command, commandLabel, args, EssentialsSpawn.class.getClassLoader(), "com.earth2me.essentials.spawn.Command", "essentials.", spawns);
+    IEssentials getEssentials() {
+        return ess;
+    }
+
+    SpawnStorage getSpawnStorage() {
+        return spawns;
+    }
+
+    void markCommand(final String commandName) {
+        if (metrics != null) {
+            metrics.markCommand(commandName, true);
+        }
     }
 
     @Override

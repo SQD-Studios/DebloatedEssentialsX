@@ -1,31 +1,59 @@
 package com.earth2me.essentials.commands.essentials;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
-import com.earth2me.essentials.commands.EssentialsCommand;
-import com.earth2me.essentials.commands.EssentialsTreeNode;
 import com.earth2me.essentials.utils.DateUtil;
 import com.earth2me.essentials.utils.FloatUtil;
 import com.earth2me.essentials.utils.NumberUtil;
-import com.google.common.collect.Lists;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import org.bukkit.command.CommandSender;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
-public class CleanupCommand extends EssentialsTreeNode {
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
 
-    public CleanupCommand() {
-        super("cleanup");
+public class CleanupCommand {
+    private static final List<String> COMMON_DURATIONS = List.of("1m", "5m", "10m", "1h", "1d", "1w");
+    private final Essentials ess;
+
+    public CleanupCommand(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    protected void run(final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
+    @Executes
+    public void run(final CommandSender sender) {
+        execute(sender, "");
+    }
+
+    @Executes
+    public void run(final CommandSender sender, @CleanupSuggestions @StringArg(GREEDY) final String arguments) {
+        execute(sender, arguments);
+    }
+
+    private void execute(final CommandSender commandSender, final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        try {
+            runCommand(sender, arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+"));
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "essentials cleanup");
+        }
+    }
+
+    private void runCommand(final CommandSource sender, final String[] args) throws Exception {
         if (args.length < 1 || !NumberUtil.isInt(args[0])) {
             sender.sendMessage("This sub-command will delete users who haven't logged in in the last <days> days.");
             sender.sendMessage("Optional parameters define the minimum amount required to prevent deletion.");
             sender.sendMessage("Unless you define larger default values, this command will ignore people who have more than 0 money/homes.");
-            throw new Exception("/" + commandLabel + " cleanup <days> [money] [homes]");
+            throw new Exception("/essentials cleanup <days> [money] [homes]");
         }
 
         sender.sendTl("cleaning");
@@ -73,14 +101,26 @@ public class CleanupCommand extends EssentialsTreeNode {
         });
     }
 
-    @Override
-    protected List<String> tabComplete(CommandSource sender, String commandLabel, String[] args) {
-        if (args.length == 1) {
-            return EssentialsCommand.COMMON_DURATIONS;
-        } else if (args.length == 2 || args.length == 3) {
-            return Lists.newArrayList("-1", "0");
-        }
+    @CustomSuggestion
+    public @interface CleanupSuggestions {
+    }
 
-        return Collections.emptyList();
+    @CleanupSuggestions
+    public static CompletableFuture<Suggestions> suggestArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final String[] args = context.getInput().substring(builder.getStart()).split("\\s+", -1);
+        if (args.length == 1) {
+            COMMON_DURATIONS.forEach(builder::suggest);
+        } else if (args.length == 2 || args.length == 3) {
+            builder.createOffset(builder.getStart() + argumentOffset(args)).suggest("-1").suggest("0");
+        }
+        return builder.buildFuture();
+    }
+
+    private static int argumentOffset(final String[] args) {
+        int offset = 0;
+        for (int i = 0; i < args.length - 1; i++) {
+            offset += args[i].length() + 1;
+        }
+        return offset;
     }
 }

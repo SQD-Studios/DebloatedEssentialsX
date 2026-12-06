@@ -1,53 +1,69 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
 import net.ess3.api.TranslatableException;
 import net.essentialsx.api.v2.events.WarpModifyEvent;
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.Server;
+import org.bukkit.command.CommandSender;
+import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
-public class Commanddelwarp extends EssentialsCommand {
-    public Commanddelwarp() {
-        super("delwarp");
+import static net.strokkur.commands.arguments.StringArgType.WORD;
+
+@Command("delwarp")
+@Aliases({"edelwarp", "remwarp", "eremwarp", "rmwarp", "ermwarp"})
+@Permission("essentials.delwarp")
+public class Commanddelwarp {
+    private final Essentials essentials;
+
+    public Commanddelwarp(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length == 0) {
-            throw new NotEnoughArgumentsException();
-        }
-        //Check if warp exists before calling the event
-        if (ess.getWarps().isWarp(args[0])) {
+    @Executes
+    void run(final CommandSender commandSender, @WarpSuggestions @StringArg(WORD) final String warpName) {
+        essentials.recordCommand("delwarp");
+        final CommandSource sender = new CommandSource(essentials, commandSender);
+        try {
+            if (!essentials.getWarps().isWarp(warpName)) {
+                throw new TranslatableException("warpNotExist");
+            }
             Location location;
             try {
-                location = ess.getWarps().getWarp(args[0]);
-            } catch (Exception ignored) {
+                location = essentials.getWarps().getWarp(warpName);
+            } catch (final Exception ignored) {
                 // World is unloaded/deleted
                 location = null;
             }
-            final WarpModifyEvent event = new WarpModifyEvent(sender.getUser(), args[0], location, null, WarpModifyEvent.WarpModifyCause.DELETE);
-            Bukkit.getServer().getPluginManager().callEvent(event);
+            final WarpModifyEvent event = new WarpModifyEvent(sender.getUser(), warpName, location, null, WarpModifyEvent.WarpModifyCause.DELETE);
+            essentials.getServer().getPluginManager().callEvent(event);
             if (event.isCancelled()) {
                 return;
             }
-            ess.getWarps().removeWarp(args[0]);
-            sender.sendTl("deleteWarp", args[0]);
-        } else {
-            throw new TranslatableException("warpNotExist");
+            essentials.getWarps().removeWarp(warpName);
+            sender.sendTl("deleteWarp", warpName);
+        } catch (final Exception exception) {
+            essentials.showError(sender, exception, "delwarp");
         }
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            return new ArrayList<>(ess.getWarps().getList());
-        } else {
-            return Collections.emptyList();
-        }
+    @CustomSuggestion
+    public @interface WarpSuggestions {
+    }
+
+    @WarpSuggestions
+    public static CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestWarps(
+            final com.mojang.brigadier.context.CommandContext<io.papermc.paper.command.brigadier.CommandSourceStack> context,
+            final com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        JavaPlugin.getPlugin(Essentials.class).getWarps().getList().forEach(builder::suggest);
+        return builder.buildFuture();
     }
 }

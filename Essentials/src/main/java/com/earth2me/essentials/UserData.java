@@ -65,7 +65,7 @@ public abstract class UserData extends PlayerExtension implements IConf {
             ess.getLogger().warning("Unable to delete data file for " + config.getFile().getName());
         }
         if (config.getUsername() != null) {
-            final ModernUserMap users = (ModernUserMap) ess.getUsers();
+            final ModernUserMap users = ess.getUsers();
             users.invalidate(config.getUuid());
             if (isNPC()) {
                 final String name = ess.getSettings().isSafeUsermap() ? StringUtil.safeString(config.getUsername()) : config.getUsername();

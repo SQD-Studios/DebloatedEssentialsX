@@ -204,9 +204,6 @@ public class LegacyItemDb extends AbstractItemDb {
                 throw new Exception("Can't spawn entity ID " + metaData + " from spawn eggs.");
             }
             retval = ess.provider(SpawnEggProvider.class).createEggItem(type);
-        } else if (mat.name().endsWith("POTION")
-            && VersionUtil.getServerBukkitVersion().isLowerThan(VersionUtil.v1_11_R01)) { // Only apply this to pre-1.11 as items.csv might only work in 1.11
-            retval = ess.provider(PotionMetaProvider.class).createPotionItem(mat, metaData);
         } else {
             retval.setDurability(metaData);
         }

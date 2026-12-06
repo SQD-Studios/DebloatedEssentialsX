@@ -1,22 +1,25 @@
 package com.earth2me.essentials.commands.essentials;
 
 import com.earth2me.essentials.CommandSource;
-import com.earth2me.essentials.commands.EssentialsTreeNode;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.economy.EconomyLayer;
 import com.earth2me.essentials.economy.EconomyLayers;
 import com.earth2me.essentials.utils.CommandMapUtil;
 import com.earth2me.essentials.utils.DateUtil;
 import com.earth2me.essentials.utils.PasteUtil;
 import com.earth2me.essentials.utils.VersionUtil;
-import com.google.common.collect.Lists;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import net.ess3.provider.KnownCommandsProvider;
 import net.ess3.provider.OnlineModeProvider;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginDescriptionFile;
 
@@ -34,16 +37,43 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
 
 import static com.earth2me.essentials.I18n.tlLiteral;
 
-public class DumpCommand extends EssentialsTreeNode {
-    public DumpCommand() {
-        super("dump");
+public class DumpCommand {
+    private static final List<String> DUMP_OPTIONS = List.of("config", "kits", "log", "discord", "worth", "tpr", "spawns", "commands", "all");
+    private final Essentials ess;
+
+    public DumpCommand(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    protected void run(CommandSource sender, String commandLabel, String[] args) throws Exception {
+    @Executes
+    public void run(final CommandSender sender) {
+        execute(sender, "");
+    }
+
+    @Executes
+    public void run(final CommandSender sender, @DumpSuggestions @StringArg(GREEDY) final String arguments) {
+        execute(sender, arguments);
+    }
+
+    private void execute(final CommandSender commandSender, final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        try {
+            runCommand(sender, arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+"));
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "essentials dump");
+        }
+    }
+
+    private void runCommand(final CommandSource sender, final String[] args) {
         sender.sendTl("dumpCreating");
 
         final JsonObject dump = new JsonObject();
@@ -273,16 +303,21 @@ public class DumpCommand extends EssentialsTreeNode {
         });
     }
 
-    @Override
-    protected List<String> tabComplete(CommandSource sender, String commandLabel, String[] args) {
-        final List<String> list = Lists.newArrayList("config", "kits", "log", "discord", "worth", "tpr", "spawns", "commands", "all");
+    @CustomSuggestion
+    public @interface DumpSuggestions {
+    }
+
+    @DumpSuggestions
+    public static CompletableFuture<Suggestions> suggestArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final String[] args = context.getInput().substring(builder.getStart()).split("\\s+", -1);
+        final List<String> list = new ArrayList<>(DUMP_OPTIONS);
         for (String arg : args) {
             if (arg.equals("*") || arg.equalsIgnoreCase("all")) {
-                list.clear();
-                return list;
+                return builder.buildFuture();
             }
             list.remove(arg.toLowerCase(Locale.ENGLISH));
         }
-        return list;
+        list.forEach(builder::suggest);
+        return builder.buildFuture();
     }
 }

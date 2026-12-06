@@ -16,7 +16,7 @@ public class PaperCommandSendListenerProvider extends CommandSendListenerProvide
     }
 
     @EventHandler(priority = EventPriority.NORMAL)
-    public void onAsyncCommandSend(@SuppressWarnings("deprecation") AsyncPlayerSendCommandsEvent<?> event) {
+    public void onAsyncCommandSend(AsyncPlayerSendCommandsEvent<?> event) {
         if (!event.isAsynchronous() && event.hasFiredAsync()) {
             // this has already fired once async
             return;

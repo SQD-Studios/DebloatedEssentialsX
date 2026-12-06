@@ -1,24 +1,35 @@
 package com.earth2me.essentials.commands;
 
-import com.earth2me.essentials.User;
+import com.earth2me.essentials.Essentials;
 import net.ess3.provider.ContainerProvider;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.paper.Executor;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
-public class Commandstonecutter extends EssentialsCommand {
+@Command("stonecutter")
+@Aliases({"estonecutter"})
+@Permission("essentials.stonecutter")
+public class Commandstonecutter {
+    private final Essentials essentials;
 
-    public Commandstonecutter() {
-        super("stonecutter");
+    public Commandstonecutter(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        final ContainerProvider containerProvider = ess.provider(ContainerProvider.class);
+    @Executes
+    void run(final CommandSender sender, @Executor final Player player) {
+        essentials.recordCommand("stonecutter");
+        final ContainerProvider containerProvider = essentials.provider(ContainerProvider.class);
 
         if (containerProvider == null) {
-            user.sendTl("unsupportedBrand");
+            essentials.getUser(player).sendTl("unsupportedBrand");
             return;
         }
 
-        containerProvider.openStonecutter(user.getBase());
+        containerProvider.openStonecutter(player);
     }
 }

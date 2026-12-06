@@ -1,6 +1,5 @@
 package com.earth2me.essentials;
 
-import io.papermc.lib.PaperLib;
 import net.ess3.provider.Provider;
 import net.essentialsx.providers.NullableProvider;
 import net.essentialsx.providers.ProviderData;
@@ -27,6 +26,7 @@ public class ProviderFactory {
 
     /**
      * Gets the provider which has been selected for the given type.
+     *
      * @param providerClass The provider type.
      * @return the provider or null if no provider could be selected for that type.
      */
@@ -117,7 +117,7 @@ public class ProviderFactory {
                 if (paramType.isAssignableFrom(Plugin.class)) {
                     args[i] = essentials;
                 } else if (paramType.isAssignableFrom(boolean.class)) {
-                    args[i] = PaperLib.isPaper();
+                    args[i] = true;
                 } else {
                     throw new IllegalArgumentException("Unsupported parameter type " + paramType.getName());
                 }
@@ -128,7 +128,8 @@ public class ProviderFactory {
         } catch (InstantiationException | IllegalAccessException | InvocationTargetException e) {
             try {
                 return provider.getConstructor().newInstance();
-            } catch (NoSuchMethodException | InvocationTargetException | InstantiationException | IllegalAccessException ex) {
+            } catch (NoSuchMethodException | InvocationTargetException | InstantiationException |
+                     IllegalAccessException ex) {
                 e.printStackTrace();
                 throw new RuntimeException(ex);
             }

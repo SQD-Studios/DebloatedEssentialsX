@@ -1,31 +1,18 @@
-import net.kyori.indra.git.IndraGitExtension
-import org.eclipse.jgit.lib.Repository
-import org.eclipse.jgit.revwalk.RevWalk
 import org.gradle.api.Project
-import org.gradle.kotlin.dsl.findByType
 
 object GitUtil {
     @JvmStatic
-    fun commitsSinceLastTag(project: Project): Int? {
-        val indraGit = project.extensions.findByType(IndraGitExtension::class)?.takeIf {
-            it.isPresent && it.tags().isNotEmpty()
-        } ?: return null
-        val git = indraGit.git() ?: return null
+    fun shortCommit(project: Project): String {
+        return gitOutput(project, "rev-parse", "--short=7", "HEAD") ?: "unknown"
+    }
 
-        val tags = indraGit.tags()
-        var depth = 0
-        val walk = RevWalk(git.repository)
-        var commit = walk.parseCommit(indraGit.commit())
-        while (true) {
-            for (tag in tags) {
-                if (walk.parseCommit(tag.leaf.objectId) == commit) {
-                    walk.dispose()
-                    return depth
-                }
-            }
-            depth++
-            commit = walk.parseCommit(commit.parents[0])
-        }
+    @JvmStatic
+    fun commitsSinceLastTag(project: Project): Int? {
+        val description = gitOutput(project, "describe", "--tags", "--long", "--first-parent", "--always", "HEAD")
+                ?: return null
+        val distance = Regex("-(\\d+)-g[0-9a-f]+$", RegexOption.IGNORE_CASE)
+                .find(description)?.groupValues?.get(1) ?: return null
+        return distance.toIntOrNull()
     }
 
     @JvmStatic
@@ -35,12 +22,15 @@ object GitUtil {
         System.getenv("GITHUB_REF")?.takeIf { it.isNotEmpty() }
                 ?.let { return it.replaceFirst("refs/heads/", "") }
 
-        val indraGit = project.extensions.findByType(IndraGitExtension::class)
-                ?.takeIf { it.isPresent }
+        return gitOutput(project, "symbolic-ref", "--short", "HEAD") ?: "detached-head"
+    }
 
-        val ref = indraGit?.git()?.repository?.exactRef("HEAD")?.target
-                ?: return "detached-head"
-
-        return Repository.shortenRefName(ref.name)
+    private fun gitOutput(project: Project, vararg arguments: String): String? {
+        val output = project.providers.exec {
+            workingDir(project.rootDir)
+            commandLine("git", *arguments)
+            isIgnoreExitValue = true
+        }.standardOutput.asText.get().trim()
+        return output.takeIf { it.isNotEmpty() }
     }
 }

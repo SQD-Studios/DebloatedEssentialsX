@@ -1,18 +1,29 @@
 package net.essentialsx.discordlink.commands.bukkit;
 
 import com.earth2me.essentials.User;
-import com.earth2me.essentials.commands.EssentialsCommand;
+import net.essentialsx.discordlink.EssentialsDiscordLink;
 import net.essentialsx.discordlink.AccountLinkManager;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.paper.Executor;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.entity.Player;
 
-public class Commandlink extends EssentialsCommand {
-    public Commandlink() {
-        super("link");
+@Command("link")
+@Aliases({"elink", "discordlink", "ediscordlink"})
+@Permission("essentials.link")
+public class Commandlink {
+    private final EssentialsDiscordLink plugin;
+
+    public Commandlink(final EssentialsDiscordLink plugin) {
+        this.plugin = plugin;
     }
 
-    @Override
-    protected void run(Server server, User user, String commandLabel, String[] args) {
-        final AccountLinkManager manager = (AccountLinkManager) module;
+    @Executes
+    void run(@Executor final Player player) {
+        final User user = plugin.getEss().getUser(player);
+        final AccountLinkManager manager = plugin.getLinkManager();
         if (manager.isLinked(user.getUUID())) {
             user.sendTl("discordLinkLinkedAlready");
             return;

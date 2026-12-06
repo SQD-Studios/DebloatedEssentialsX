@@ -1,5 +1,6 @@
 package net.ess3.provider.providers;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.Server;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
@@ -7,6 +8,8 @@ import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionAttachment;
 import org.bukkit.permissions.PermissionAttachmentInfo;
 import org.bukkit.plugin.Plugin;
+import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Set;
 import java.util.UUID;
@@ -57,7 +60,7 @@ public class BukkitSenderProvider implements CommandSender {
     }
 
     @Override
-    public Spigot spigot() {
+    public @NonNull Spigot spigot() {
         try {
             Class.forName("org.bukkit.command.CommandSender$Spigot");
             return ModernCommandSenderSpigotCreator.stupidDumbHackToMakeTheJvmHappy(this);
@@ -65,6 +68,11 @@ public class BukkitSenderProvider implements CommandSender {
             //noinspection ConstantConditions
             return null;
         }
+    }
+
+    @Override
+    public @NotNull Component name() {
+        return null;
     }
 
     @Override

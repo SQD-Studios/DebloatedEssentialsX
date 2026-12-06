@@ -4,17 +4,18 @@ import com.earth2me.essentials.EssentialsLogger;
 import com.earth2me.essentials.IEssentials;
 import com.earth2me.essentials.metrics.MetricsWrapper;
 import com.google.common.collect.ImmutableSet;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import net.essentialsx.api.v2.services.discord.DiscordService;
 import net.essentialsx.api.v2.services.discord.InteractionException;
 import net.essentialsx.api.v2.services.discordlink.DiscordLinkService;
 import net.essentialsx.discord.EssentialsDiscord;
+import net.essentialsx.discordlink.commands.bukkit.CommandlinkBrigadier;
+import net.essentialsx.discordlink.commands.bukkit.CommandunlinkBrigadier;
 import net.essentialsx.discordlink.commands.discord.AccountInteractionCommand;
 import net.essentialsx.discordlink.commands.discord.LinkInteractionCommand;
 import net.essentialsx.discordlink.commands.discord.UnlinkInteractionCommand;
 import net.essentialsx.discordlink.listeners.LinkBukkitListener;
 import net.essentialsx.discordlink.rolesync.RoleSyncManager;
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -86,6 +87,14 @@ public class EssentialsDiscordLink extends JavaPlugin {
     }
 
     @Override
+    public void onLoad() {
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS.newHandler(event -> {
+            CommandlinkBrigadier.register(event.registrar(), this);
+            CommandunlinkBrigadier.register(event.registrar(), this);
+        }));
+    }
+
+    @Override
     public void onDisable() {
         if (roleSyncManager != null) {
             roleSyncManager.shutdown();
@@ -119,11 +128,6 @@ public class EssentialsDiscordLink extends JavaPlugin {
 
     public AccountLinkManager getLinkManager() {
         return linkManager;
-    }
-
-    @Override
-    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        return ess.onCommandEssentials(sender, command, label, args, EssentialsDiscordLink.class.getClassLoader(), "net.essentialsx.discordlink.commands.bukkit.Command", "essentials.", linkManager);
     }
 
     @Override

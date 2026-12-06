@@ -1,33 +1,67 @@
 package com.earth2me.essentials.commands;
 
+import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.Trade;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.craftbukkit.Inventories;
 import com.earth2me.essentials.adventure.AdventureUtil;
 import com.earth2me.essentials.utils.NumberUtil;
-import com.google.common.collect.Lists;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.TranslatableException;
 import net.ess3.api.events.UserBalanceUpdateEvent;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.ChatColor;
-import org.bukkit.Server;
+import org.bukkit.command.CommandSender;
 import org.bukkit.inventory.ItemStack;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.logging.Level;
+import java.util.concurrent.CompletableFuture;
 
 import static com.earth2me.essentials.I18n.tlLiteral;
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
 
-public class Commandsell extends EssentialsCommand {
-    public Commandsell() {
-        super("sell");
+@Command("sell")
+@Aliases("esell")
+@Permission("essentials.sell")
+public class Commandsell {
+    private final Essentials ess;
+
+    public Commandsell(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
+    @Executes
+    void run(final CommandSender sender) {
+        execute(sender, "");
+    }
+
+    @Executes
+    void run(final CommandSender sender, @SellSuggestions @StringArg(GREEDY) final String arguments) {
+        execute(sender, arguments);
+    }
+
+    private void execute(final CommandSender commandSender, final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        if (!sender.isPlayer()) {
+            ess.showError(sender, new NotEnoughArgumentsException(), "sell");
+            return;
+        }
+        final User user = ess.getUser(sender.getPlayer());
+        try {
+        final String[] args = arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+");
         BigDecimal totalWorth = BigDecimal.ZERO;
         if (args.length < 1) {
             throw new NotEnoughArgumentsException();
@@ -79,7 +113,7 @@ public class Commandsell extends EssentialsCommand {
                     names.add(stack.getItemMeta().getDisplayName());
                 }
             }
-            ess.showError(user.getSource(), new TranslatableException("cannotSellTheseNamedItems", String.join(ChatColor.RESET + ", ", names)), commandLabel);
+            ess.showError(user.getSource(), new TranslatableException("cannotSellTheseNamedItems", String.join(ChatColor.RESET + ", ", names)), "sell");
         }
         if (count != 1) {
             final AdventureUtil.ParsedPlaceholder totalWorthStr = AdventureUtil.parsed(NumberUtil.displayCurrency(totalWorth, ess));
@@ -88,6 +122,9 @@ public class Commandsell extends EssentialsCommand {
             } else {
                 user.sendTl("totalWorthAll", totalWorthStr, totalWorthStr);
             }
+        }
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "sell");
         }
     }
 
@@ -127,14 +164,22 @@ public class Commandsell extends EssentialsCommand {
         return result;
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
+    @CustomSuggestion
+    public @interface SellSuggestions {
+    }
+
+    @SellSuggestions
+    public static CompletableFuture<Suggestions> suggestArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = org.bukkit.plugin.java.JavaPlugin.getPlugin(Essentials.class);
+        final String[] args = context.getInput().substring(builder.getStart()).split("\\s+", -1);
         if (args.length == 1) {
-            return getMatchingItems(args[0]);
+            for (final String name : essentials.getItemDb().listNames()) {
+                builder.suggest(name);
+            }
+            builder.suggest("hand").suggest("inventory").suggest("invent").suggest("all").suggest("blocks");
         } else if (args.length == 2) {
-            return Lists.newArrayList("1", "64");
-        } else {
-            return Collections.emptyList();
+            builder.createOffset(builder.getStart() + args[0].length() + 1).suggest("1").suggest("64");
         }
+        return builder.buildFuture();
     }
 }

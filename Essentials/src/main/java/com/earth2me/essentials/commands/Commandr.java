@@ -2,29 +2,38 @@ package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
 import com.earth2me.essentials.Console;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.messaging.IMessageRecipient;
 import com.earth2me.essentials.utils.FormatUtil;
 import net.ess3.api.TranslatableException;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
-public class Commandr extends EssentialsCommand {
-    public Commandr() {
-        super("r");
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+@Command("r")
+@Aliases({"er", "reply", "ereply"})
+@Permission("essentials.msg")
+public class Commandr {
+    private final Essentials essentials;
+
+    public Commandr(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 1) {
-            throw new NotEnoughArgumentsException();
-        }
-
-        String message = getFinalArg(args, 0);
+    @Executes
+    void reply(final CommandSender commandSender, @StringArg(GREEDY) String message) {
+        essentials.recordCommand("r");
+        final CommandSource sender = new CommandSource(essentials, commandSender);
         final IMessageRecipient messageSender;
-        if (sender.isPlayer()) {
-            final User user = ess.getUser(sender.getPlayer());
-            // Muted players are handled in SimpleMessageRecipient#sendMessage so that the message can still
-            // be shown to social spies before being dropped instead of being delivered to the recipient.
+        if (commandSender instanceof Player player) {
+            final User user = essentials.getUser(player);
             message = FormatUtil.formatMessage(user, "essentials.msg", message);
             messageSender = user;
         } else {
@@ -33,10 +42,10 @@ public class Commandr extends EssentialsCommand {
         }
 
         final IMessageRecipient target = messageSender.getReplyRecipient();
-        // Check to make sure the sender does have a quick-reply recipient
-        if (target == null || (!ess.getSettings().isReplyToVanished() && sender.isPlayer() && target.isHiddenFrom(sender.getPlayer()))) {
+        if (target == null || (!essentials.getSettings().isReplyToVanished() && commandSender instanceof Player player && target.isHiddenFrom(player))) {
             messageSender.setReplyRecipient(null);
-            throw new TranslatableException("foreverAlone");
+            essentials.showError(sender, new TranslatableException("foreverAlone"), "r");
+            return;
         }
         messageSender.sendMessage(target, message);
     }

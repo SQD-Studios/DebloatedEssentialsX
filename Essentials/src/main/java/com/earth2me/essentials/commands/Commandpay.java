@@ -1,30 +1,64 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.Trade;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.adventure.AdventureUtil;
 import com.earth2me.essentials.utils.NumberUtil;
 import com.earth2me.essentials.utils.StringUtil;
-import com.google.common.collect.Lists;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.MaxMoneyException;
 import net.ess3.api.TranslatableException;
 import net.ess3.api.events.UserBalanceUpdateEvent;
 import net.ess3.provider.PlayerLocaleProvider;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.command.CommandSender;
 
 import java.math.BigDecimal;
-import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-public class Commandpay extends EssentialsLoopCommand {
-    public Commandpay() {
-        super("pay");
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+@Command("pay")
+@Aliases("epay")
+@Permission("essentials.pay")
+public class Commandpay {
+    private final Essentials ess;
+
+    public Commandpay(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
+    @Executes
+    void run(final CommandSender sender) {
+        execute(sender, "");
+    }
+
+    @Executes
+    void run(final CommandSender sender, @PaySuggestions @StringArg(GREEDY) final String arguments) {
+        execute(sender, arguments);
+    }
+
+    private void execute(final CommandSender commandSender, final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        if (!sender.isPlayer()) {
+            ess.showError(sender, new NotEnoughArgumentsException(), "pay");
+            return;
+        }
+        final User user = ess.getUser(sender.getPlayer());
+        try {
+            final String[] args = arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+");
         if (args.length < 2) {
             throw new NotEnoughArgumentsException();
         }
@@ -58,16 +92,18 @@ public class Commandpay extends EssentialsLoopCommand {
             user.sendTl("payOffline");
             return;
         }
-        loopOfflinePlayersConsumer(server, user.getSource(), false, user.isAuthorized("essentials.pay.multiple"), args[0], player -> {
+        final List<User> recipients = CommandTargetUtil.offlineUsers(ess, user.getSource(), args[0],
+            user.isAuthorized("essentials.pay.multiple"));
+        for (final User player : recipients) {
             try {
                 if (player.getBase() != null && (!player.getBase().isOnline() || player.isHidden(user.getBase())) && !canPayOffline) {
                     user.sendTl("payOffline");
-                    return;
+                    continue;
                 }
 
                 if (!player.isAcceptingPay() || (ess.getSettings().isPayExcludesIgnoreList() && player.isIgnoredPlayer(user))) {
                     user.sendTl("notAcceptingPay", player.getDisplayName());
-                    return;
+                    continue;
                 }
                 if (user.isPromptingPayConfirm() && !amount.equals(user.getConfirmingPayments().get(player))) { // checks if exists and if command needs to be repeated.
                     // Used to reset confirmations and inform to confirm when a new pay command has been inserted.
@@ -78,7 +114,7 @@ public class Commandpay extends EssentialsLoopCommand {
                         informToConfirm.set(true);
                     }
                     user.getConfirmingPayments().put(player, amount);
-                    return;
+                    continue;
                 }
                 user.payUser(player, amount, UserBalanceUpdateEvent.Cause.COMMAND_PAY);
                 user.getConfirmingPayments().remove(player);
@@ -89,31 +125,46 @@ public class Commandpay extends EssentialsLoopCommand {
                     user.setMoney(user.getMoney().add(amount));
                 } catch (final MaxMoneyException ignored) {
                 }
-            } catch (final TranslatableException e) {
-                throw e;
-            } catch (final Exception e) {
-                throw new TranslatableException("errorWithMessage", e.getMessage());
+            } catch (final TranslatableException exception) {
+                throw exception;
+            } catch (final Exception exception) {
+                throw new TranslatableException("errorWithMessage", exception.getMessage());
             }
-        });
+        }
         if (informToConfirm.get()) {
-            final String cmd = "/" + commandLabel + " " + StringUtil.joinList(" ", args);
+            final String cmd = "/pay " + StringUtil.joinList(" ", args);
             user.sendTl("confirmPayment", AdventureUtil.parsed(NumberUtil.displayCurrency(amount, ess)), cmd);
         }
-    }
-
-    @Override
-    protected void updatePlayer(final Server server, final CommandSource sender, final User player, final String[] args) {
-
-    }
-
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            return getPlayers(sender);
-        } else if (args.length == 2) {
-            return Lists.newArrayList(ess.getSettings().getMinimumPayAmount().toString());
-        } else {
-            return Collections.emptyList();
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "pay");
         }
+    }
+
+    @CustomSuggestion
+    public @interface PaySuggestions {
+    }
+
+    @PaySuggestions
+    public static CompletableFuture<Suggestions> suggestArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = org.bukkit.plugin.java.JavaPlugin.getPlugin(Essentials.class);
+        final CommandSource sender = new CommandSource(essentials, context.getSource().getSender());
+        final String[] args = context.getInput().substring(builder.getStart()).split("\\s+", -1);
+        if (args.length == 1) {
+            for (final User user : essentials.getOnlineUsers()) {
+                if (essentials.canInteractWith(sender, user)) {
+                    builder.suggest(user.getName());
+                }
+            }
+            if (sender.isAuthorized("essentials.pay.multiple")) {
+                builder.suggest("*");
+                if (sender.isAuthorized("essentials.pay.offline")) {
+                    builder.suggest("**");
+                }
+            }
+        } else if (args.length == 2) {
+            builder.createOffset(builder.getStart() + args[0].length() + 1)
+                .suggest(essentials.getSettings().getMinimumPayAmount().toString());
+        }
+        return builder.buildFuture();
     }
 }

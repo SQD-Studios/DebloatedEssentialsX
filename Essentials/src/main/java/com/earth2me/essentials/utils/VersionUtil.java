@@ -4,9 +4,8 @@ import com.google.common.base.Objects;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
-import io.papermc.lib.PaperLib;
-import net.ess3.nms.refl.ReflUtil;
 import org.bukkit.Bukkit;
+import org.jspecify.annotations.NonNull;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -18,42 +17,14 @@ import java.util.regex.Pattern;
 
 public final class VersionUtil {
 
-    public static final BukkitVersion v1_14_R01 = BukkitVersion.fromString("1.14-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_8_8_R01 = BukkitVersion.fromString("1.8.8-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_9_R01 = BukkitVersion.fromString("1.9-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_9_4_R01 = BukkitVersion.fromString("1.9.4-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_10_2_R01 = BukkitVersion.fromString("1.10.2-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_11_R01 = BukkitVersion.fromString("1.11-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_11_2_R01 = BukkitVersion.fromString("1.11.2-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_12_0_R01 = BukkitVersion.fromString("1.12.0-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_12_2_R01 = BukkitVersion.fromString("1.12.2-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_13_0_R01 = BukkitVersion.fromString("1.13.0-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_13_2_R01 = BukkitVersion.fromString("1.13.2-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_14_4_R01 = BukkitVersion.fromString("1.14.4-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_15_R01 = BukkitVersion.fromString("1.15-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_15_2_R01 = BukkitVersion.fromString("1.15.2-R0.1-SNAPSHOT");
     public static final BukkitVersion v1_16_1_R01 = BukkitVersion.fromString("1.16.1-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_16_5_R01 = BukkitVersion.fromString("1.16.5-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_17_R01 = BukkitVersion.fromString("1.17-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_17_1_R01 = BukkitVersion.fromString("1.17.1-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_18_2_R01 = BukkitVersion.fromString("1.18.2-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_19_R01 = BukkitVersion.fromString("1.19-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_19_4_R01 = BukkitVersion.fromString("1.19.4-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_20_1_R01 = BukkitVersion.fromString("1.20.1-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_20_4_R01 = BukkitVersion.fromString("1.20.4-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_20_6_R01 = BukkitVersion.fromString("1.20.6-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_21_R01 = BukkitVersion.fromString("1.21-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_21_3_R01 = BukkitVersion.fromString("1.21.3-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_21_5_R01 = BukkitVersion.fromString("1.21.5-R0.1-SNAPSHOT");
-    public static final BukkitVersion v1_21_8_R01 = BukkitVersion.fromString("1.21.8-R0.1-SNAPSHOT");
+
     public static final BukkitVersion v1_21_11_R01 = BukkitVersion.fromString("1.21.11-R0.1-SNAPSHOT");
     public static final BukkitVersion v26_1_R01 = BukkitVersion.fromString("26.1.2-R0.1-SNAPSHOT");
     public static final BukkitVersion v26_2_R01 = BukkitVersion.fromString("26.2-R0.1-SNAPSHOT");
     public static final BukkitVersion v26_3_R01 = BukkitVersion.fromString("26.3-R0.1-SNAPSHOT");
 
-    private static final Set<BukkitVersion> supportedVersions = ImmutableSet.of(v1_8_8_R01, v1_9_4_R01, v1_10_2_R01, v1_11_2_R01, v1_12_2_R01, v1_13_2_R01, v1_14_4_R01, v1_15_2_R01, v1_16_5_R01, v1_17_1_R01, v1_18_2_R01, v1_19_4_R01, v1_20_6_R01, v1_21_11_R01, v26_1_R01, v26_2_R01, v26_3_R01);
-
-    public static final boolean PRE_FLATTENING = VersionUtil.getServerBukkitVersion().isLowerThan(VersionUtil.v1_13_0_R01);
+    private static final Set<BukkitVersion> supportedVersions = ImmutableSet.of(v1_21_11_R01, v26_1_R01, v26_2_R01, v26_3_R01);
 
     public static final List<String> officialPlugins = Arrays.asList(
             "EssentialsAntiBuild",
@@ -68,11 +39,7 @@ public final class VersionUtil {
     public static final List<String> warnPlugins = Arrays.asList(
             "PermissionsEx",
             "GroupManager",
-            "bPermissions",
-
-            // Brain-dead chat signing bypass that break EssentialsChat
-            "NoChatReports",
-            "NoEncryption"
+            "bPermissions"
     );
 
     private static final Map<String, SupportStatus> unsupportedServerClasses;
@@ -89,10 +56,6 @@ public final class VersionUtil {
         // KibblePatcher - Dangerous bytecode editor snakeoil whose only use is to break plugins
         builder.put("net.kibblelands.server.FastMath", SupportStatus.DANGEROUS_FORK);
 
-        // Brain-dead chat signing bypass that break EssentialsChat
-        builder.put("ml.tcoded.nochatreports.NoChatReportsSpigot", SupportStatus.STUPID_PLUGIN);
-        builder.put("me.doclic.noencryption.NoEncryption", SupportStatus.STUPID_PLUGIN);
-
         // Forge - Doesn't support Bukkit
         builder.put("net.minecraftforge.common.MinecraftForge", SupportStatus.UNSTABLE);
         builder.put(make("4?.t734?9(;<.<5(=?t957754t\\02734?9(;<.\\0345(=?"), SupportStatus.UNSTABLE);
@@ -106,11 +69,7 @@ public final class VersionUtil {
         builder.put(PFX + make("\\0035/?("), SupportStatus.UNSTABLE);
 
         // Misc translation layers that do not add NMS will be caught by this
-        if (ReflUtil.getNmsVersionObject().isHigherThanOrEqualTo(ReflUtil.V1_17_R1)) {
-            builder.put("!net.minecraft.server.MinecraftServer", SupportStatus.NMS_CLEANROOM);
-        } else {
-            builder.put("!net.minecraft.server." + ReflUtil.getNMSVersion() + ".MinecraftServer", SupportStatus.NMS_CLEANROOM);
-        }
+        builder.put("!net.minecraft.server.MinecraftServer", SupportStatus.NMS_CLEANROOM);
 
         unsupportedServerClasses = builder.build();
     }
@@ -124,7 +83,7 @@ public final class VersionUtil {
     }
 
     public static boolean isPaper() {
-        return PaperLib.isPaper();
+        return true;
     }
 
     public static BukkitVersion getServerBukkitVersion() {
@@ -183,7 +142,7 @@ public final class VersionUtil {
                 return supportStatus = SupportStatus.OUTDATED;
             }
 
-            return supportStatus = PaperLib.isPaper() ? SupportStatus.FULL : SupportStatus.LIMITED;
+            return supportStatus = SupportStatus.FULL;
         }
         return supportStatus;
     }
@@ -250,7 +209,7 @@ public final class VersionUtil {
         }
 
         private BukkitVersion(final int major, final int minor, final int patch, final double revision, final int snapshotRelease, final int preRelease, final int releaseCandidate, final int paperBuild, final String releaseChannel,
-                               final boolean snapshot, final int snapshotYear, final int snapshotWeek, final char snapshotLetter) {
+                              final boolean snapshot, final int snapshotYear, final int snapshotWeek, final char snapshotLetter) {
             this.major = major;
             this.minor = minor;
             this.patch = patch;
@@ -305,14 +264,14 @@ public final class VersionUtil {
             if (releaseCandidate == null || releaseCandidate.isEmpty()) releaseCandidate = "-1";
             if (paperBuild == null || paperBuild.isEmpty()) paperBuild = "-1";
             return new BukkitVersion(Integer.parseInt(major),
-                Integer.parseInt(minor),
-                Integer.parseInt(patch),
-                Double.parseDouble(revision),
-                Integer.parseInt(snapshotRelease),
-                Integer.parseInt(preRelease),
-                Integer.parseInt(releaseCandidate),
-                Integer.parseInt(paperBuild),
-                releaseChannel);
+                    Integer.parseInt(minor),
+                    Integer.parseInt(patch),
+                    Double.parseDouble(revision),
+                    Integer.parseInt(snapshotRelease),
+                    Integer.parseInt(preRelease),
+                    Integer.parseInt(releaseCandidate),
+                    Integer.parseInt(paperBuild),
+                    releaseChannel);
         }
 
         private static BukkitVersion fromSnapshot(final int year, final int week, final char letter, final double revision) {
@@ -329,10 +288,6 @@ public final class VersionUtil {
 
         public boolean isLowerThan(final BukkitVersion o) {
             return compareTo(o) < 0;
-        }
-
-        public boolean isLowerThanOrEqualTo(final BukkitVersion o) {
-            return compareTo(o) <= 0;
         }
 
         public int getMajor() {
@@ -386,8 +341,8 @@ public final class VersionUtil {
                 return false;
             }
             return this.major == other.major &&
-                this.minor == other.minor &&
-                this.patch == other.patch;
+                    this.minor == other.minor &&
+                    this.patch == other.patch;
         }
 
         @Override
@@ -401,18 +356,18 @@ public final class VersionUtil {
             final BukkitVersion that = (BukkitVersion) o;
             if (snapshot || that.snapshot) {
                 return snapshot == that.snapshot &&
-                    snapshotYear == that.snapshotYear &&
-                    snapshotWeek == that.snapshotWeek &&
-                    snapshotLetter == that.snapshotLetter &&
-                    Double.compare(revision, that.revision) == 0;
+                        snapshotYear == that.snapshotYear &&
+                        snapshotWeek == that.snapshotWeek &&
+                        snapshotLetter == that.snapshotLetter &&
+                        Double.compare(revision, that.revision) == 0;
             }
             return major == that.major &&
-                minor == that.minor &&
-                patch == that.patch &&
-                revision == that.revision &&
-                snapshotRelease == that.snapshotRelease &&
-                preRelease == that.preRelease &&
-                releaseCandidate == that.releaseCandidate;
+                    minor == that.minor &&
+                    patch == that.patch &&
+                    revision == that.revision &&
+                    snapshotRelease == that.snapshotRelease &&
+                    preRelease == that.preRelease &&
+                    releaseCandidate == that.releaseCandidate;
         }
 
         @Override
@@ -458,7 +413,7 @@ public final class VersionUtil {
         }
 
         @Override
-        public int compareTo(final BukkitVersion o) {
+        public int compareTo(final @NonNull BukkitVersion o) {
             // Snapshots are always considered the most recent
             if (snapshot && !o.snapshot) {
                 return 1;
@@ -520,8 +475,7 @@ public final class VersionUtil {
         STUPID_PLUGIN(false),
         NMS_CLEANROOM(false),
         UNSTABLE(false),
-        OUTDATED(false)
-        ;
+        OUTDATED(false);
 
         private final boolean supported;
 

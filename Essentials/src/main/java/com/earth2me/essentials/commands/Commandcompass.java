@@ -1,15 +1,29 @@
 package com.earth2me.essentials.commands;
 
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.permission.Permission;
+import net.strokkur.commands.paper.Executor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
-public class Commandcompass extends EssentialsCommand {
-    public Commandcompass() {
-        super("compass");
+@Command("compass")
+@Aliases({"ecompass", "direction", "edirection"})
+@Permission("essentials.compass")
+public class Commandcompass {
+    private final Essentials essentials;
+
+    public Commandcompass(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
+    @Executes
+    void run(final CommandSender sender, @Executor final Player player) {
+        essentials.recordCommand("compass");
+        final User user = essentials.getUser(player);
         final int bearing = (int) (user.getLocation().getYaw() + 180 + 360) % 360;
         final String dir;
         if (bearing < 23) {

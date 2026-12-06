@@ -159,11 +159,7 @@ public final class MaterialUtil {
     }
 
     public static boolean isPlayerHead(final ItemStack stack) {
-        if (PLAYER_HEADS.contains(stack.getType())) {
-            return true;
-        }
-
-        return VersionUtil.PRE_FLATTENING && LEGACY_SKULLS.contains(stack.getType()) && stack.getDurability() == 3;
+        return PLAYER_HEADS.contains(stack.getType());
     }
 
     public static boolean isPotion(final Material material) {
@@ -199,13 +195,10 @@ public final class MaterialUtil {
     }
 
     public static boolean isAir(final Material material) {
-        return material == Material.AIR || (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_14_4_R01) && material.isAir());
+        return material == Material.AIR || material.isAir();
     }
 
     public static int getDamage(final ItemStack stack) {
-        if (VersionUtil.PRE_FLATTENING) {
-            return stack.getDurability();
-        }
         if (stack.getItemMeta() instanceof Damageable) {
             return ((Damageable) stack.getItemMeta()).getDamage();
         }
@@ -213,14 +206,9 @@ public final class MaterialUtil {
     }
 
     public static void setDamage(final ItemStack stack, final int damage) {
-        if (VersionUtil.PRE_FLATTENING) {
-            stack.setDurability((short) damage);
-        } else {
-            if (stack.getItemMeta() instanceof Damageable) {
-                final Damageable damageable = (Damageable) stack.getItemMeta();
-                damageable.setDamage(damage);
-                stack.setItemMeta(damageable);
-            }
+        if (stack.getItemMeta() instanceof Damageable damageable) {
+            damageable.setDamage(damage);
+            stack.setItemMeta(damageable);
         }
     }
 

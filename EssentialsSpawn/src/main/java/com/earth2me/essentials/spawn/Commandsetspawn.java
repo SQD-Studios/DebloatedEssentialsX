@@ -1,27 +1,34 @@
 package com.earth2me.essentials.spawn;
 
-import com.earth2me.essentials.CommandSource;
-import com.earth2me.essentials.User;
-import com.earth2me.essentials.commands.EssentialsCommand;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.paper.Executor;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.entity.Player;
 
-import java.util.Collections;
-import java.util.List;
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
 
-public class Commandsetspawn extends EssentialsCommand {
-    public Commandsetspawn() {
-        super("setspawn");
+@Command("setspawn")
+@Aliases("esetspawn")
+@Permission("essentials.setspawn")
+public class Commandsetspawn {
+    private final EssentialsSpawn plugin;
+
+    public Commandsetspawn(final EssentialsSpawn plugin) {
+        this.plugin = plugin;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) {
-        final String group = args.length > 0 ? getFinalArg(args, 0) : "default";
-        ((SpawnStorage) module).setSpawn(user.getLocation(), group);
-        user.sendTl("spawnSet", group);
+    @Executes
+    void setSpawn(final @Executor Player player) {
+        setSpawn(player, "default");
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
-        return Collections.emptyList();
+    @Executes
+    void setSpawn(final @Executor Player player, @StringArg(GREEDY) final String group) {
+        plugin.markCommand("setspawn");
+        plugin.getSpawnStorage().setSpawn(player.getLocation(), group);
+        plugin.getEssentials().getUser(player).sendTl("spawnSet", group);
     }
 }

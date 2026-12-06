@@ -1,125 +1,166 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.Trade;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.utils.FloatUtil;
-import com.google.common.collect.Lists;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.TranslatableException;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.Location;
-import org.bukkit.Server;
 import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 
-import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
-public class Commandtppos extends EssentialsCommand {
-    public Commandtppos() {
-        super("tppos");
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+@Command("tppos")
+@Aliases("etppos")
+@Permission("essentials.tppos")
+public class Commandtppos {
+    private final Essentials ess;
+
+    public Commandtppos(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 3) {
-            throw new NotEnoughArgumentsException();
-        }
-
-        final double x = args[0].startsWith("~") ? user.getLocation().getX() + (args[0].length() > 1 ? Double.parseDouble(args[0].substring(1)) : 0) : Double.parseDouble(args[0]);
-        final double y = args[1].startsWith("~") ? user.getLocation().getY() + (args[1].length() > 1 ? Double.parseDouble(args[1].substring(1)) : 0) : Double.parseDouble(args[1]);
-        final double z = args[2].startsWith("~") ? user.getLocation().getZ() + (args[2].length() > 1 ? Double.parseDouble(args[2].substring(1)) : 0) : Double.parseDouble(args[2]);
-        final Location loc = new Location(user.getWorld(), x, y, z, user.getLocation().getYaw(), user.getLocation().getPitch());
-        if (args.length == 4) {
-            final World w = ess.getWorld(args[3]);
-            if (user.getWorld() != w && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essentials.worlds." + w.getName())) {
-                throw new TranslatableException("noPerm", "essentials.worlds." + w.getName());
-            }
-            loc.setWorld(w);
-        }
-        if (args.length > 4) {
-            loc.setYaw((FloatUtil.parseFloat(args[3]) + 360) % 360);
-            loc.setPitch(FloatUtil.parseFloat(args[4]));
-        }
-        if (args.length > 5) {
-            final World w = ess.getWorld(args[5]);
-            if (user.getWorld() != w && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essentials.worlds." + w.getName())) {
-                throw new TranslatableException("noPerm", "essentials.worlds." + w.getName());
-            }
-            loc.setWorld(w);
-        }
-        if (x > 30000000 || y > 30000000 || z > 30000000 || x < -30000000 || y < -30000000 || z < -30000000) {
-            throw new NotEnoughArgumentsException(user.playerTl("teleportInvalidLocation"));
-        }
-        final Trade charge = new Trade(this.getName(), ess);
-        charge.isAffordableFor(user);
-        user.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
-        user.getAsyncTeleport().teleport(loc, charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
-
-        throw new NoChargeException();
+    @Executes
+    void run(final CommandSender sender) {
+        execute(sender, "");
     }
 
-    @Override
-    public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 4) {
-            throw new NotEnoughArgumentsException();
-        }
-
-        final User user = getPlayer(server, args, 0, true, false);
-        final double x = args[1].startsWith("~") ? user.getLocation().getX() + (args[1].length() > 1 ? Double.parseDouble(args[1].substring(1)) : 0) : Double.parseDouble(args[1]);
-        final double y = args[2].startsWith("~") ? user.getLocation().getY() + (args[2].length() > 1 ? Double.parseDouble(args[2].substring(1)) : 0) : Double.parseDouble(args[2]);
-        final double z = args[3].startsWith("~") ? user.getLocation().getZ() + (args[3].length() > 1 ? Double.parseDouble(args[3].substring(1)) : 0) : Double.parseDouble(args[3]);
-        final Location loc = new Location(user.getWorld(), x, y, z, user.getLocation().getYaw(), user.getLocation().getPitch());
-        if (args.length == 5) {
-            loc.setWorld(ess.getWorld(args[4]));
-        }
-        if (args.length > 5) {
-            loc.setYaw((FloatUtil.parseFloat(args[4]) + 360) % 360);
-            loc.setPitch(FloatUtil.parseFloat(args[5]));
-        }
-        if (args.length > 6) {
-            loc.setWorld(ess.getWorld(args[6]));
-        }
-        if (x > 30000000 || y > 30000000 || z > 30000000 || x < -30000000 || y < -30000000 || z < -30000000) {
-            throw new NotEnoughArgumentsException(sender.tl("teleportInvalidLocation"));
-        }
-        sender.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
-        user.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
-        user.getAsyncTeleport().teleport(loc, null, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+    @Executes
+    void run(final CommandSender sender, @TpposSuggestions @StringArg(GREEDY) final String arguments) {
+        execute(sender, arguments);
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
-        if (args.length == 1 || args.length == 2 || args.length == 3) {
-            return Lists.newArrayList("~0");
-        } else if (args.length == 4 || args.length == 5) {
-            return Lists.newArrayList("0");
-        } else if (args.length == 6) {
-            final List<String> worlds = Lists.newArrayList();
-            for (final World world : server.getWorlds()) {
-                worlds.add(world.getName());
+    private void execute(final CommandSender commandSender, final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        try {
+            final String[] args = arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+");
+            final boolean selfTeleport = sender.isPlayer();
+            final int offset = selfTeleport ? 0 : 1;
+            final User user;
+            if (selfTeleport) {
+                user = ess.getUser(sender.getPlayer());
+                if (args.length < 3) {
+                    throw new NotEnoughArgumentsException();
+                }
+            } else {
+                if (args.length < 4) {
+                    throw new NotEnoughArgumentsException();
+                }
+                final List<Player> players = ess.getServer().matchPlayer(args[0]);
+                if (players.isEmpty()) {
+                    throw new PlayerNotFoundException();
+                }
+                user = ess.getUser(players.get(0));
             }
-            return worlds;
+
+            final Location currentLocation = user.getLocation();
+            final double x = parseCoordinate(args[offset], currentLocation.getX());
+            final double y = parseCoordinate(args[offset + 1], currentLocation.getY());
+            final double z = parseCoordinate(args[offset + 2], currentLocation.getZ());
+            final Location location = new Location(user.getWorld(), x, y, z, currentLocation.getYaw(), currentLocation.getPitch());
+            final int remainingArgs = args.length - offset;
+            if (remainingArgs == 4) {
+                setWorld(ess, user, location, args[offset + 3], selfTeleport);
+            } else if (remainingArgs > 4) {
+                location.setYaw((FloatUtil.parseFloat(args[offset + 3]) + 360) % 360);
+                location.setPitch(FloatUtil.parseFloat(args[offset + 4]));
+                if (remainingArgs > 5) {
+                    setWorld(ess, user, location, args[offset + 5], selfTeleport);
+                }
+            }
+
+            if (Math.abs(x) > 30_000_000 || Math.abs(y) > 30_000_000 || Math.abs(z) > 30_000_000) {
+                throw new NotEnoughArgumentsException(sender.tl("teleportInvalidLocation"));
+            }
+
+            final Trade charge = selfTeleport ? new Trade("tppos", ess) : null;
+            if (charge != null) {
+                charge.isAffordableFor(user);
+                user.sendTl("teleporting", location.getWorld().getName(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
+            } else {
+                sender.sendTl("teleporting", location.getWorld().getName(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
+                user.sendTl("teleporting", location.getWorld().getName(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
+            }
+
+            final CompletableFuture<Boolean> future = new CompletableFuture<>();
+            future.exceptionally(exception -> {
+                ess.showError(sender, exception, "tppos");
+                return false;
+            });
+            user.getAsyncTeleport().teleport(location, charge, TeleportCause.COMMAND, future);
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "tppos");
+        }
+    }
+
+    private static double parseCoordinate(final String value, final double current) {
+        return value.startsWith("~") ? current + (value.length() > 1 ? Double.parseDouble(value.substring(1)) : 0) : Double.parseDouble(value);
+    }
+
+    private static void setWorld(final Essentials essentials, final User user, final Location location, final String name, final boolean checkPermission) throws Exception {
+        final World world = essentials.getWorld(name);
+        if (checkPermission && user.getWorld() != world && essentials.getSettings().isWorldTeleportPermissions()
+            && !user.isAuthorized("essentials.worlds." + world.getName())) {
+            throw new TranslatableException("noPerm", "essentials.worlds." + world.getName());
+        }
+        location.setWorld(world);
+    }
+
+    @CustomSuggestion
+    public @interface TpposSuggestions {
+    }
+
+    @TpposSuggestions
+    public static CompletableFuture<Suggestions> suggestArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = org.bukkit.plugin.java.JavaPlugin.getPlugin(Essentials.class);
+        final CommandSource sender = new CommandSource(essentials, context.getSource().getSender());
+        final String[] args = context.getInput().substring(builder.getStart()).split("\\s+", -1);
+        final int count = args.length;
+        final SuggestionsBuilder currentBuilder = builder.createOffset(builder.getStart() + argumentOffset(args));
+
+        if (!sender.isPlayer() && count == 1) {
+            for (final User user : essentials.getOnlineUsers()) {
+                if (essentials.canInteractWith(sender, user)) {
+                    currentBuilder.suggest(user.getName());
+                }
+            }
         } else {
-            return Collections.emptyList();
+            final int coordinateCount = sender.isPlayer() ? 3 : 4;
+            if (count >= 1 + (sender.isPlayer() ? 0 : 1) && count <= coordinateCount) {
+                currentBuilder.suggest("~0");
+            } else if (count == coordinateCount + 1 || count == coordinateCount + 2) {
+                currentBuilder.suggest("0");
+            } else if (count == coordinateCount + 3) {
+                for (final World world : essentials.getServer().getWorlds()) {
+                    currentBuilder.suggest(world.getName());
+                }
+            }
         }
+        return currentBuilder.buildFuture();
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            return getPlayers(sender);
-        } else if (args.length == 2 || args.length == 3 || args.length == 4) {
-            return Lists.newArrayList("~0");
-        } else if (args.length == 5 || args.length == 6) {
-            return Lists.newArrayList("0");
-        } else if (args.length == 7) {
-            final List<String> worlds = Lists.newArrayList();
-            for (final World world : server.getWorlds()) {
-                worlds.add(world.getName());
-            }
-            return worlds;
-        } else {
-            return Collections.emptyList();
+    private static int argumentOffset(final String[] args) {
+        int offset = 0;
+        for (int i = 0; i < args.length - 1; i++) {
+            offset += args[i].length() + 1;
         }
+        return offset;
     }
 }

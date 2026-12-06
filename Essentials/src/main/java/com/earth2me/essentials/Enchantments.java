@@ -1,6 +1,7 @@
 package com.earth2me.essentials;
 
 import com.earth2me.essentials.utils.RegistryUtil;
+import net.ess3.nms.refl.ReflUtil;
 import org.bukkit.NamespacedKey;
 import org.bukkit.enchantments.Enchantment;
 
@@ -194,14 +195,14 @@ public final class Enchantments {
 
         // 1.9
         try {
-            final Enchantment frostWalker = Enchantment.getByName("FROST_WALKER");
+            final Enchantment frostWalker = RegistryUtil.valueOf(Enchantment.class, "FROST_WALKER");
             if (frostWalker != null) {
                 ENCHANTMENTS.put("frostwalker", frostWalker);
                 ALIASENCHANTMENTS.put("frost", frostWalker);
                 ALIASENCHANTMENTS.put("walker", frostWalker);
             }
 
-            final Enchantment mending = Enchantment.getByName("MENDING");
+            final Enchantment mending = RegistryUtil.valueOf(Enchantment.class, "MENDING");
             if (mending != null) {
                 ENCHANTMENTS.put("mending", mending);
             }
@@ -210,21 +211,21 @@ public final class Enchantments {
 
         // 1.11
         try {
-            final Enchantment bindingCurse = Enchantment.getByName("BINDING_CURSE");
+            final Enchantment bindingCurse = RegistryUtil.valueOf(Enchantment.class, "BINDING_CURSE");
             if (bindingCurse != null) {
                 ENCHANTMENTS.put("bindingcurse", bindingCurse);
                 ALIASENCHANTMENTS.put("bindcurse", bindingCurse);
                 ALIASENCHANTMENTS.put("binding", bindingCurse);
                 ALIASENCHANTMENTS.put("bind", bindingCurse);
             }
-            final Enchantment vanishingCurse = Enchantment.getByName("VANISHING_CURSE");
+            final Enchantment vanishingCurse = RegistryUtil.valueOf(Enchantment.class, "VANISHING_CURSE");
             if (vanishingCurse != null) {
                 ENCHANTMENTS.put("vanishingcurse", vanishingCurse);
                 ALIASENCHANTMENTS.put("vanishcurse", vanishingCurse);
                 ALIASENCHANTMENTS.put("vanishing", vanishingCurse);
                 ALIASENCHANTMENTS.put("vanish", vanishingCurse);
             }
-            final Enchantment sweeping = Enchantment.getByName("SWEEPING_EDGE");
+            final Enchantment sweeping = RegistryUtil.valueOf(Enchantment.class, "SWEEPING_EDGE");
             if (sweeping != null) {
                 ENCHANTMENTS.put("sweepingedge", sweeping);
                 ALIASENCHANTMENTS.put("sweepedge", sweeping);
@@ -234,27 +235,27 @@ public final class Enchantments {
         }
 
         try { // 1.13
-            final Enchantment loyalty = Enchantment.getByName("LOYALTY");
+            final Enchantment loyalty = RegistryUtil.valueOf(Enchantment.class, "LOYALTY");
             if (loyalty != null) {
                 ENCHANTMENTS.put("loyalty", loyalty);
                 ALIASENCHANTMENTS.put("loyal", loyalty);
                 ALIASENCHANTMENTS.put("return", loyalty);
             }
-            final Enchantment impaling = Enchantment.getByName("IMPALING");
+            final Enchantment impaling = RegistryUtil.valueOf(Enchantment.class, "IMPALING");
             if (impaling != null) {
                 ENCHANTMENTS.put("impaling", impaling);
                 ALIASENCHANTMENTS.put("impale", impaling);
                 ALIASENCHANTMENTS.put("oceandamage", impaling);
                 ALIASENCHANTMENTS.put("oceandmg", impaling);
             }
-            final Enchantment riptide = Enchantment.getByName("RIPTIDE");
+            final Enchantment riptide = RegistryUtil.valueOf(Enchantment.class, "RIPTIDE");
             if (riptide != null) {
                 ENCHANTMENTS.put("riptide", riptide);
                 ALIASENCHANTMENTS.put("rip", riptide);
                 ALIASENCHANTMENTS.put("tide", riptide);
                 ALIASENCHANTMENTS.put("launch", riptide);
             }
-            final Enchantment channelling = Enchantment.getByName("CHANNELING");
+            final Enchantment channelling = RegistryUtil.valueOf(Enchantment.class, "CHANNELING");
             if (channelling != null) {
                 ENCHANTMENTS.put("channelling", channelling);
                 ALIASENCHANTMENTS.put("chanelling", channelling);
@@ -266,19 +267,19 @@ public final class Enchantments {
         }
 
         try { // 1.14
-            final Enchantment multishot = Enchantment.getByName("MULTISHOT");
+            final Enchantment multishot = RegistryUtil.valueOf(Enchantment.class, "MULTISHOT");
             if (multishot != null) {
                 ENCHANTMENTS.put("multishot", multishot);
                 ALIASENCHANTMENTS.put("tripleshot", multishot);
             }
-            final Enchantment quickCharge = Enchantment.getByName("QUICK_CHARGE");
+            final Enchantment quickCharge = RegistryUtil.valueOf(Enchantment.class, "QUICK_CHARGE");
             if (quickCharge != null) {
                 ENCHANTMENTS.put("quickcharge", quickCharge);
                 ALIASENCHANTMENTS.put("quickdraw", quickCharge);
                 ALIASENCHANTMENTS.put("fastcharge", quickCharge);
                 ALIASENCHANTMENTS.put("fastdraw", quickCharge);
             }
-            final Enchantment piercing = Enchantment.getByName("PIERCING");
+            final Enchantment piercing = RegistryUtil.valueOf(Enchantment.class, "PIERCING");
             if (piercing != null) {
                 ENCHANTMENTS.put("piercing", piercing);
             }
@@ -286,7 +287,7 @@ public final class Enchantments {
         }
 
         try { // 1.16
-            final Enchantment soulspeed = Enchantment.getByName("SOUL_SPEED");
+            final Enchantment soulspeed = RegistryUtil.valueOf(Enchantment.class, "SOUL_SPEED");
             if (soulspeed != null) {
                 ENCHANTMENTS.put("soulspeed", soulspeed);
                 ALIASENCHANTMENTS.put("soilspeed", soulspeed);
@@ -296,7 +297,7 @@ public final class Enchantments {
         }
 
         try { // 1.19
-            final Enchantment swiftSneak = Enchantment.getByName("SWIFT_SNEAK");
+            final Enchantment swiftSneak = RegistryUtil.valueOf(Enchantment.class, "SWIFT_SNEAK");
             if (swiftSneak != null) {
                 ENCHANTMENTS.put("swiftsneak", swiftSneak);
             }
@@ -304,15 +305,15 @@ public final class Enchantments {
         }
 
         try { // 1.21
-            final Enchantment breach = Enchantment.getByName("BREACH");
+            final Enchantment breach = RegistryUtil.valueOf(Enchantment.class, "BREACH");
             if (breach != null) {
                 ENCHANTMENTS.put("breach", breach);
             }
-            final Enchantment density = Enchantment.getByName("DENSITY");
+            final Enchantment density = RegistryUtil.valueOf(Enchantment.class, "DENSITY");
             if (density != null) {
                 ENCHANTMENTS.put("density", density);
             }
-            final Enchantment windBurst = Enchantment.getByName("WIND_BURST");
+            final Enchantment windBurst = RegistryUtil.valueOf(Enchantment.class, "WIND_BURST");
             if (windBurst != null) {
                 ENCHANTMENTS.put("windburst", windBurst);
                 ALIASENCHANTMENTS.put("wind", windBurst);
@@ -322,7 +323,7 @@ public final class Enchantments {
         }
 
         try { // 1.21.11
-            final Enchantment lunge = Enchantment.getByName("LUNGE");
+            final Enchantment lunge = RegistryUtil.valueOf(Enchantment.class, "LUNGE");
             if (lunge != null) {
                 ENCHANTMENTS.put("lunge", lunge);
             }
@@ -330,11 +331,9 @@ public final class Enchantments {
         }
 
         try {
-            final Class<?> namespacedKeyClass = Class.forName("org.bukkit.NamespacedKey");
-            final Class<?> enchantmentClass = Class.forName("org.bukkit.enchantments.Enchantment");
-            enchantmentClass.getDeclaredMethod("getByKey", namespacedKeyClass);
+            Class.forName("org.bukkit.Registry").getField("ENCHANTMENT");
             isFlat = true;
-        } catch (final ClassNotFoundException | NoSuchMethodException e) {
+        } catch (final ClassNotFoundException | NoSuchFieldException e) {
             isFlat = false;
         }
     }
@@ -348,9 +347,13 @@ public final class Enchantments {
         }
 
         if (isFlat) { // 1.13+ only
-            return enchantment.getKey().getKey();
+            return ((NamespacedKey) RegistryUtil.getKey("ENCHANTMENT", enchantment)).getKey();
         }
-        return enchantment.getName().toLowerCase(Locale.ENGLISH);
+        try {
+            return ((String) ReflUtil.getMethodCached(Enchantment.class, "getName").invoke(enchantment)).toLowerCase(Locale.ENGLISH);
+        } catch (final ReflectiveOperationException e) {
+            throw new IllegalStateException("Failed to get legacy enchantment name", e);
+        }
     }
 
     public static Enchantment getByName(final String name) {
@@ -360,20 +363,17 @@ public final class Enchantments {
         Enchantment enchantment = null;
         if (isFlat) { // 1.13+ only
             try {
-                enchantment = Enchantment.getByKey(NamespacedKey.minecraft(name.toLowerCase()));
+                enchantment = (Enchantment) RegistryUtil.get("ENCHANTMENT", NamespacedKey.minecraft(name.toLowerCase(Locale.ENGLISH)));
             } catch (IllegalArgumentException ignored) {
                 // NamespacedKey throws IAE if key does not match regex
             }
         }
 
         if (enchantment == null) {
-            enchantment = Enchantment.getByName(name.toUpperCase());
+            enchantment = RegistryUtil.valueOf(Enchantment.class, name.toUpperCase(Locale.ENGLISH), name, name.toLowerCase(Locale.ENGLISH));
         }
-        if (enchantment == null) {
-            enchantment = Enchantment.getByName(name.toLowerCase());
-        }
-        if (enchantment == null) {
-            enchantment = Enchantment.getByName(name);
+        if (enchantment == null && !isFlat) {
+            enchantment = getLegacyEnchantment(name.toUpperCase(Locale.ENGLISH), name.toLowerCase(Locale.ENGLISH), name);
         }
         if (enchantment == null) {
             enchantment = ENCHANTMENTS.get(name.toLowerCase(Locale.ENGLISH));
@@ -382,6 +382,20 @@ public final class Enchantments {
             enchantment = ALIASENCHANTMENTS.get(name.toLowerCase(Locale.ENGLISH));
         }
         return enchantment;
+    }
+
+    private static Enchantment getLegacyEnchantment(final String... names) {
+        try {
+            for (final String name : names) {
+                final Enchantment enchantment = (Enchantment) ReflUtil.getMethodCached(Enchantment.class, "getByName", String.class).invoke(null, name);
+                if (enchantment != null) {
+                    return enchantment;
+                }
+            }
+            return null;
+        } catch (final ReflectiveOperationException e) {
+            throw new IllegalStateException("Failed to get legacy enchantment", e);
+        }
     }
 
     public static Set<Entry<String, Enchantment>> entrySet() {

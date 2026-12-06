@@ -30,15 +30,6 @@ public final class AdventureUtil {
         return COLORS[index];
     }
 
-    public static String fromCharName(final char c) {
-        final NamedTextColor namedTextColor = fromChar(c);
-        if (namedTextColor == null) {
-            return null;
-        }
-
-        return namedTextColor.toString();
-    }
-
     /**
      * Parameters for a translation message are not parsed for MiniMessage by default to avoid injection. If you want
      * a parameter to be parsed for MiniMessage you must wrap it in a ParsedPlaceholder by using this method.

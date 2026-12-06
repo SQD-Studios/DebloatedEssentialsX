@@ -1,28 +1,48 @@
 package com.earth2me.essentials.commands.essentials;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
-import com.earth2me.essentials.commands.EssentialsTreeNode;
-import com.google.common.collect.Lists;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.TranslatableException;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
 
-import java.util.Collections;
-import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.concurrent.CompletableFuture;
 
-public class HomesCommand extends EssentialsTreeNode {
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+public class HomesCommand {
     private static final String HOMES_USAGE = "/<command> homes (fix | delete [world])";
+    private final Essentials ess;
 
-    public HomesCommand() {
-        super("homes");
+    public HomesCommand(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    protected void run(final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
+    @Executes
+    public void run(final CommandSender sender) {
+        execute(sender, "");
+    }
+
+    @Executes
+    public void run(final CommandSender sender, @HomesSuggestions @StringArg(GREEDY) final String arguments) {
+        execute(sender, arguments);
+    }
+
+    private void execute(final CommandSender commandSender, final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        final String[] args = arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+");
+        try {
         if (args.length < 1) {
             sender.sendMessage("This sub-command provides a utility to mass-delete homes based on user options:");
             sender.sendMessage("Use \"fix\" to delete all homes inside non-existent or unloaded worlds.");
@@ -91,16 +111,25 @@ public class HomesCommand extends EssentialsTreeNode {
             default:
                 throw new Exception(HOMES_USAGE);
         }
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "essentials homes");
+        }
     }
 
-    @Override
-    protected List<String> tabComplete(CommandSource sender, String commandLabel, String[] args) {
-        if (args.length == 1) {
-            return Lists.newArrayList("fix", "delete");
-        } else if (args.length == 2 && args[0].equalsIgnoreCase("delete")) {
-            return Bukkit.getWorlds().stream().map(World::getName).collect(Collectors.toList());
-        }
+    @CustomSuggestion
+    public @interface HomesSuggestions {
+    }
 
-        return Collections.emptyList();
+    @HomesSuggestions
+    public static CompletableFuture<Suggestions> suggestArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final String[] args = context.getInput().substring(builder.getStart()).split("\\s+", -1);
+        if (args.length == 1) {
+            builder.suggest("fix").suggest("delete");
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("delete")) {
+            for (final World world : Bukkit.getWorlds()) {
+                builder.createOffset(builder.getStart() + args[0].length() + 1).suggest(world.getName());
+            }
+        }
+        return builder.buildFuture();
     }
 }

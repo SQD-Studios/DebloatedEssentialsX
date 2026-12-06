@@ -1,46 +1,80 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.utils.DateUtil;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
 import net.ess3.api.TranslatableException;
 import net.ess3.api.events.AfkStatusChangeEvent;
-import org.bukkit.Server;
+import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
-import java.util.Collections;
-import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
-public class Commandafk extends EssentialsCommand {
-    public Commandafk() {
-        super("afk");
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+@Command("afk")
+@Aliases({"eafk", "away", "eaway"})
+@Permission("essentials.afk")
+public class Commandafk {
+    private final Essentials essentials;
+
+    public Commandafk(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        if (args.length > 0 && user.isAuthorized("essentials.afk.others")) {
-            User afkUser = user; // if no player found, but message specified, set command executor to target user
-            String message;
-            try {
-                afkUser = getPlayer(server, user, args, 0);
-                message = args.length > 1 ? getFinalArg(args, 1) : null;
-            } catch (final PlayerNotFoundException e) {
-                message = getFinalArg(args, 0);
-            }
-            toggleAfk(user, afkUser, message);
+    @Executes
+    void toggleSelf(final CommandSender commandSender) {
+        essentials.recordCommand("afk");
+        if (commandSender instanceof Player player) {
+            final User user = essentials.getUser(player);
+            executeToggle(commandSender, user, user, null);
         } else {
-            final String message = args.length > 0 ? getFinalArg(args, 0) : null;
-            toggleAfk(user, user, message);
+            essentials.showError(new CommandSource(essentials, commandSender), new NotEnoughArgumentsException(), "afk");
         }
     }
 
-    @Override
-    public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length > 0) {
-            final User afkUser = getPlayer(server, args, 0, true, false);
-            final String message = args.length > 1 ? getFinalArg(args, 1) : null;
-            toggleAfk(null, afkUser, message);
+    @Executes
+    void toggleWithMessageOrTarget(final CommandSender commandSender, @AfkTargetSuggestions @StringArg(GREEDY) final String input) {
+        essentials.recordCommand("afk");
+        if (commandSender instanceof Player player) {
+            final User sender = essentials.getUser(player);
+            if (!sender.isAuthorized("essentials.afk.others")) {
+                executeToggle(commandSender, sender, sender, input);
+                return;
+            }
+
+            final String[] parts = input.trim().split("\\s+", 2);
+            try {
+                final User target = essentials.matchUser(essentials.getServer(), sender, parts[0], sender.canInteractVanished(), false);
+                executeToggle(commandSender, sender, target, parts.length > 1 ? parts[1] : null);
+            } catch (final PlayerNotFoundException exception) {
+                executeToggle(commandSender, sender, sender, input);
+            }
         } else {
-            throw new NotEnoughArgumentsException();
+            final CommandSource sender = new CommandSource(essentials, commandSender);
+            try {
+                final String[] parts = input.trim().split("\\s+", 2);
+                final User target = essentials.matchUser(essentials.getServer(), null, parts[0], true, false);
+                executeToggle(commandSender, null, target, parts.length > 1 ? parts[1] : null);
+            } catch (final Exception exception) {
+                essentials.showError(sender, exception, "afk");
+            }
+        }
+    }
+
+    private void executeToggle(final CommandSender commandSender, final User sender, final User user, final String message) {
+        try {
+            toggleAfk(sender, user, message);
+        } catch (final Exception exception) {
+            essentials.showError(new CommandSource(essentials, commandSender), exception, "afk");
         }
     }
 
@@ -93,9 +127,9 @@ public class Commandafk extends EssentialsCommand {
             }
             user.setAfkMessage(message);
         }
-        if (!tlKey.isEmpty() && ess.getSettings().broadcastAfkMessage()) {
+        if (!tlKey.isEmpty() && essentials.getSettings().broadcastAfkMessage()) {
             // exclude user from receiving general AFK announcement in favor of personal message
-            ess.broadcastTl(user, u -> u == user, tlKey, user.getDisplayName(), message);
+            essentials.broadcastTl(user, u -> u == user, tlKey, user.getDisplayName(), message);
         }
         if (!selfTlKey.isEmpty()) {
             user.sendTl(selfTlKey, user.getDisplayName(), message);
@@ -103,13 +137,23 @@ public class Commandafk extends EssentialsCommand {
         user.setDisplayNick(); // Set this again after toggling
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
-        if (args.length == 1 && sender.isAuthorized("essentials.afk.others")) {
-            return getPlayers(sender);
-        } else {
-            return Collections.emptyList();
+    @CustomSuggestion
+    public @interface AfkTargetSuggestions {
+    }
+
+    @AfkTargetSuggestions
+    public static CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestTargets(
+            final com.mojang.brigadier.context.CommandContext<io.papermc.paper.command.brigadier.CommandSourceStack> context,
+            final com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        final CommandSender sender = context.getSource().getSender();
+        if (sender.hasPermission("essentials.afk.others") && !builder.getRemaining().contains(" ")) {
+            for (final Player player : Bukkit.getOnlinePlayers()) {
+                if (!(sender instanceof Player sourcePlayer) || sourcePlayer.canSee(player)) {
+                    builder.suggest(player.getName());
+                }
+            }
         }
+        return builder.buildFuture();
     }
 }
 

@@ -1,42 +1,68 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.Kit;
-import com.google.common.collect.Lists;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.command.CommandSender;
+import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.Collections;
-import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
-public class Commanddelkit extends EssentialsCommand {
-    public Commanddelkit() {
-        super("delkit");
+import static net.strokkur.commands.arguments.StringArgType.WORD;
+
+@Command("delkit")
+@Aliases({"edelkit", "remkit", "eremkit", "rmkit", "ermkit", "deletekit", "edeletekit"})
+@Permission("essentials.delkit")
+public class Commanddelkit {
+    private final Essentials essentials;
+
+    public Commanddelkit(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length == 0) {
-            final String kitList = ess.getKits().listKits(ess, null);
-            sender.sendTl(kitList.length() > 0 ? "kits" : "noKits", kitList);
-            throw new NoChargeException();
-        } else {
-            final String kitName = ess.getKits().matchKit(args[0]);
-            final Kit kit = new Kit(kitName, ess);
+    @Executes
+    void listKits(final CommandSender commandSender) {
+        essentials.recordCommand("delkit");
+        try {
+            final String kitList = essentials.getKits().listKits(essentials, null);
+            new CommandSource(essentials, commandSender).sendTl(kitList.length() > 0 ? "kits" : "noKits", kitList);
+        } catch (final Exception exception) {
+            essentials.showError(new CommandSource(essentials, commandSender), exception, "delkit");
+        }
+    }
 
-            if (sender.getPlayer() != null) {
-                kit.checkPerms(ess.getUser(sender.getPlayer()));
+    @Executes
+    void deleteKit(final CommandSender commandSender, @KitSuggestions @StringArg(WORD) final String requestedKit) {
+        essentials.recordCommand("delkit");
+        final CommandSource sender = new CommandSource(essentials, commandSender);
+        try {
+            final String kitName = essentials.getKits().matchKit(requestedKit);
+            final Kit kit = new Kit(kitName, essentials);
+            if (sender.isPlayer()) {
+                kit.checkPerms(essentials.getUser(sender.getPlayer()));
             }
-
-            ess.getKits().removeKit(kitName);
+            essentials.getKits().removeKit(kitName);
             sender.sendTl("deleteKit", kitName);
+        } catch (final Exception exception) {
+            essentials.showError(sender, exception, "delkit");
         }
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            return Lists.newArrayList(ess.getKits().getKitKeys());
-        }
-        return Collections.emptyList();
+    @CustomSuggestion
+    public @interface KitSuggestions {
+    }
+
+    @KitSuggestions
+    public static CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestKits(
+            final com.mojang.brigadier.context.CommandContext<io.papermc.paper.command.brigadier.CommandSourceStack> context,
+            final com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        JavaPlugin.getPlugin(Essentials.class).getKits().getKitKeys().forEach(builder::suggest);
+        return builder.buildFuture();
     }
 }

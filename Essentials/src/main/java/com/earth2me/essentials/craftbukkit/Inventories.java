@@ -21,55 +21,31 @@ public final class Inventories {
     private static final int BOOT_SLOT = 36;
     private static final int BODY_SLOT = 41;
     private static final int SADDLE_SLOT = 42;
-    private static final boolean HAS_OFFHAND = VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_9_R01);
-    private static final int INVENTORY_SIZE = HAS_OFFHAND ? 41 : 40;
+    private static final int INVENTORY_SIZE = 41;
 
     private Inventories() {
     }
 
     public static ItemStack getItemInHand(final Player player) {
-        if (!HAS_OFFHAND) {
-            //noinspection deprecation
-            return player.getInventory().getItemInHand();
-        }
         final PlayerInventory inventory = player.getInventory();
         final ItemStack main = inventory.getItemInMainHand();
         return !isEmpty(main) ? main : inventory.getItemInOffHand();
     }
 
     public static ItemStack getItemInMainHand(final Player player) {
-        if (!HAS_OFFHAND) {
-            //noinspection deprecation
-            return player.getInventory().getItemInHand();
-        }
         return player.getInventory().getItemInMainHand();
     }
 
     public static void setItemInMainHand(final Player player, final ItemStack stack) {
-        if (HAS_OFFHAND) {
-            player.getInventory().setItemInMainHand(stack);
-        } else {
-            //noinspection deprecation
-            player.setItemInHand(stack);
-        }
+        player.getInventory().setItemInMainHand(stack);
     }
 
     public static void setItemInMainHand(final EntityEquipment entityEquipment, final ItemStack stack) {
-        if (HAS_OFFHAND) {
-            entityEquipment.setItemInMainHand(stack);
-        } else {
-            //noinspection deprecation
-            entityEquipment.setItemInHand(stack);
-        }
+        entityEquipment.setItemInMainHand(stack);
     }
 
     public static void setItemInMainHandDropChance(final EntityEquipment entityEquipment, final float chance) {
-        if (HAS_OFFHAND) {
-            entityEquipment.setItemInMainHandDropChance(chance);
-        } else {
-            //noinspection deprecation
-            entityEquipment.setItemInHandDropChance(chance);
-        }
+        entityEquipment.setItemInMainHandDropChance(chance);
     }
 
     public static boolean containsAtLeast(final Player player, final ItemStack item, int amount) {

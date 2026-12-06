@@ -1,19 +1,32 @@
 package com.earth2me.essentials.commands.essentials;
 
 import com.earth2me.essentials.CommandSource;
-import com.earth2me.essentials.commands.EssentialsTreeNode;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.craftbukkit.Inventories;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import org.bukkit.command.CommandSender;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-public class ItemTestCommand extends EssentialsTreeNode {
-    public ItemTestCommand() {
-        super(new String[]{"itemtest"}, true);
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+public class ItemTestCommand {
+    private final Essentials ess;
+
+    public ItemTestCommand(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    protected void run(final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
+    @Executes
+    public void run(final CommandSender commandSender) {
+    }
+
+    @Executes
+    public void run(final CommandSender commandSender, @StringArg(GREEDY) final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        final String[] args = arguments.trim().split("\\s+");
         if (!sender.isAuthorized("essentials.itemtest") || args.length < 1 || !sender.isPlayer()) {
             return;
         }

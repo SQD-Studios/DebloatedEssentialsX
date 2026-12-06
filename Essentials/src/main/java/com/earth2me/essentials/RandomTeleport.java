@@ -5,29 +5,20 @@ import com.earth2me.essentials.config.EssentialsConfiguration;
 import com.earth2me.essentials.config.entities.LazyLocation;
 import com.earth2me.essentials.utils.LocationUtil;
 import com.earth2me.essentials.utils.VersionUtil;
-import io.papermc.lib.PaperLib;
 import net.ess3.provider.BiomeKeyProvider;
-import net.ess3.provider.BiomeNameProvider;
 import net.ess3.provider.WorldInfoProvider;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 
 import java.io.File;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Queue;
-import java.util.Random;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 public class RandomTeleport implements IConf {
     private static final Random RANDOM = new Random();
-    private static final int HIGHEST_BLOCK_Y_OFFSET = VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_15_R01) ? 1 : 0;
+    private static final int HIGHEST_BLOCK_Y_OFFSET = 1;
     private final IEssentials ess;
     private final EssentialsConfiguration config;
     private final Map<String, ConcurrentLinkedQueue<Location>> cachedLocations = new HashMap<>();
@@ -207,14 +198,14 @@ public class RandomTeleport implements IConf {
             offsetZ = -rectX;
         }
         final Location location = new Location(
-            center.getWorld(),
-            center.getX() + offsetX,
-            worldInfoProvider.getMaxHeight(center.getWorld()),
-            center.getZ() + offsetZ,
-            360 * RANDOM.nextFloat() - 180,
-            0
+                center.getWorld(),
+                center.getX() + offsetX,
+                worldInfoProvider.getMaxHeight(center.getWorld()),
+                center.getZ() + offsetZ,
+                360 * RANDOM.nextFloat() - 180,
+                0
         );
-        PaperLib.getChunkAtAsync(location).thenAccept(chunk -> {
+        location.getWorld().getChunkAtAsync(location).thenAccept(chunk -> {
             if (World.Environment.NETHER.equals(center.getWorld().getEnvironment())) {
                 location.setY(getNetherYAt(location));
             } else {
@@ -245,17 +236,8 @@ public class RandomTeleport implements IConf {
 
     // Exclude biome if enum or namespaced key matches
     private boolean isExcludedBiome(final Location location) {
-        final BiomeNameProvider biomeNameProvider = ess.provider(BiomeNameProvider.class);
         final Set<String> excluded = getExcludedBiomes();
-        final String enumKey = biomeNameProvider.getBiomeName(location.getBlock());
-        // Try with good old bukkit enum
-        if (excluded.contains(enumKey)) {
-            return true;
-        }
-        if (VersionUtil.getServerBukkitVersion().isLowerThan(VersionUtil.v1_14_4_R01)) {
-            // No way to get the biome key on versions below this
-            return false;
-        }
+
         final String biomeKey;
         final BiomeKeyProvider biomeKeyProvider = ess.provider(BiomeKeyProvider.class);
         if (biomeKeyProvider != null) {

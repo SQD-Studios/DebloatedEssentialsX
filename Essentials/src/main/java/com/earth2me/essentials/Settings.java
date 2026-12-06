@@ -2,7 +2,6 @@ package com.earth2me.essentials;
 
 import com.earth2me.essentials.adventure.AdventureUtil;
 import com.earth2me.essentials.api.IItemDb;
-import com.earth2me.essentials.commands.IEssentialsCommand;
 import com.earth2me.essentials.config.ConfigurateUtil;
 import com.earth2me.essentials.config.EssentialsConfiguration;
 import com.earth2me.essentials.signs.EssentialsSign;
@@ -333,11 +332,6 @@ public class Settings implements net.ess3.api.ISettings {
     }
 
     @Override
-    public boolean isCommandDisabled(final IEssentialsCommand cmd) {
-        return isCommandDisabled(cmd.getName());
-    }
-
-    @Override
     public boolean isCommandDisabled(final String label) {
         return disabledCommands.contains(label);
     }
@@ -412,11 +406,6 @@ public class Settings implements net.ess3.api.ISettings {
             return true;
         }
         return config.getBoolean("override-" + name.toLowerCase(Locale.ENGLISH), false);
-    }
-
-    @Override
-    public BigDecimal getCommandCost(final IEssentialsCommand cmd) {
-        return getCommandCost(cmd.getName());
     }
 
     private Map<String, BigDecimal> _getCommandCosts() {

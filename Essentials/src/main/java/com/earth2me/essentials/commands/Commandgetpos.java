@@ -1,35 +1,61 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.Server;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
-import java.util.Collections;
-import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
-public class Commandgetpos extends EssentialsCommand {
-    public Commandgetpos() {
-        super("getpos");
+import static net.strokkur.commands.arguments.StringArgType.WORD;
+
+@Command("getpos")
+@Aliases({"coords", "egetpos", "position", "eposition", "whereami", "ewhereami", "getlocation", "egetlocation", "getloc", "egetloc"})
+@Permission("essentials.getpos")
+public class Commandgetpos {
+    private final Essentials essentials;
+
+    public Commandgetpos(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        if (args.length > 0 && user.isAuthorized("essentials.getpos.others")) {
-            final User otherUser = getPlayer(server, user, args, 0);
-            outputPosition(user.getSource(), otherUser.getLocation(), user.getLocation());
+    @Executes
+    void run(final CommandSender sender) {
+        essentials.recordCommand("getpos");
+        if (!(sender instanceof Player)) {
+            essentials.showError(new CommandSource(essentials, sender), new NotEnoughArgumentsException(), "getpos");
             return;
         }
+        final User user = essentials.getUser((Player) sender);
         outputPosition(user.getSource(), user.getLocation(), null);
     }
 
-    @Override
-    protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 1) {
-            throw new NotEnoughArgumentsException();
+    @Executes
+    void runForPlayer(final CommandSender sender, @GetposPlayerSuggestions @StringArg(WORD) final String playerName) {
+        essentials.recordCommand("getpos");
+        final User sourceUser = sender instanceof Player ? essentials.getUser((Player) sender) : null;
+        if (sourceUser != null && !sourceUser.isAuthorized("essentials.getpos.others")) {
+            outputPosition(sourceUser.getSource(), sourceUser.getLocation(), null);
+            return;
         }
-        final User user = getPlayer(server, args, 0, true, false);
-        outputPosition(sender, user.getLocation(), null);
+
+        try {
+            final User target = essentials.matchUser(essentials.getServer(), sourceUser, playerName,
+                    sourceUser == null || sourceUser.canInteractVanished(), false);
+            outputPosition(new CommandSource(essentials, sender), target.getLocation(),
+                    sourceUser == null ? null : sourceUser.getLocation());
+        } catch (final PlayerNotFoundException exception) {
+            essentials.showError(new CommandSource(essentials, sender), exception, "getpos");
+        }
     }
 
     private void outputPosition(final CommandSource sender, final Location coords, final Location distance) {
@@ -44,12 +70,22 @@ public class Commandgetpos extends EssentialsCommand {
         }
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
-        if (args.length == 1 && sender.isAuthorized("essentials.getpos.others")) {
-            return getPlayers(sender);
-        } else {
-            return Collections.emptyList();
+    @CustomSuggestion
+    public @interface GetposPlayerSuggestions {
+    }
+
+    @GetposPlayerSuggestions
+    public static CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestPlayers(
+            final com.mojang.brigadier.context.CommandContext<io.papermc.paper.command.brigadier.CommandSourceStack> context,
+            final com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        final CommandSender sender = context.getSource().getSender();
+        if (!(sender instanceof Player) || ((Player) sender).hasPermission("essentials.getpos.others")) {
+            for (final Player player : Bukkit.getOnlinePlayers()) {
+                if (!(sender instanceof Player) || ((Player) sender).canSee(player)) {
+                    builder.suggest(player.getName());
+                }
+            }
         }
+        return builder.buildFuture();
     }
 }

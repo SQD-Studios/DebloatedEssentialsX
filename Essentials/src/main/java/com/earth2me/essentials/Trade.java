@@ -103,9 +103,6 @@ public class Trade {
             if (charge.getItemStack() != null) {
                 sb.append(charge.getItemStack().getAmount()).append(",");
                 sb.append(charge.getItemStack().getType()).append(",");
-                if (VersionUtil.PRE_FLATTENING) {
-                    sb.append(charge.getItemStack().getDurability());
-                }
             }
             if (charge.getMoney() != null) {
                 sb.append(charge.getMoney()).append(",");
@@ -136,9 +133,6 @@ public class Trade {
             if (pay.getItemStack() != null) {
                 sb.append(pay.getItemStack().getAmount()).append(",");
                 sb.append(pay.getItemStack().getType()).append(",");
-                if (VersionUtil.PRE_FLATTENING) {
-                    sb.append(pay.getItemStack().getDurability());
-                }
             }
             if (pay.getMoney() != null) {
                 sb.append(pay.getMoney()).append(",");

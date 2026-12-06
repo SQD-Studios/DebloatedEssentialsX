@@ -1,8 +1,5 @@
 package com.earth2me.essentials;
 
-import com.earth2me.essentials.commands.IEssentialsCommand;
-import com.earth2me.essentials.commands.NoChargeException;
-import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,7 +9,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class MessagingTest {
 
@@ -39,16 +36,7 @@ public class MessagingTest {
     }
 
     private void runCommand(final String command, final User user, final String[] args) throws Exception {
-        final IEssentialsCommand cmd;
-
-        try {
-            cmd = (IEssentialsCommand) Essentials.class.getClassLoader()
-                .loadClass("com.earth2me.essentials.commands.Command" + command).newInstance();
-            cmd.setEssentials(ess);
-            cmd.run(server, user, command, null, args);
-        } catch (final NoChargeException ignored) {
-        }
-
+        StrokkCommandTestUtil.runCommand(command, ess, user.getBase(), args);
     }
 
     private void runConsoleCommand(final String command, final String args) throws Exception {
@@ -56,42 +44,24 @@ public class MessagingTest {
     }
 
     private void runConsoleCommand(final String command, final String[] args) throws Exception {
-        final IEssentialsCommand cmd;
-
-        final CommandSender sender = server.getConsoleSender();
-
-        try {
-            cmd = (IEssentialsCommand) Essentials.class.getClassLoader()
-                .loadClass("com.earth2me.essentials.commands.Command" + command).newInstance();
-            cmd.setEssentials(ess);
-            cmd.run(server, new CommandSource(ess, sender), command, null, args);
-        } catch (final NoChargeException ignored) {
-        }
+        StrokkCommandTestUtil.runCommand(command, ess, server.getConsoleSender(), args);
     }
 
     @Test
-    public void testNullLastMessageReplyRecipient() {
-        assertThrows(Exception.class, () -> {
-            final User user1 = ess.getUser(base1);
-            final Console console = Console.getInstance();
-            if (ess.getSettings().isLastMessageReplyRecipient()) {
-                assertNull(console.getReplyRecipient()); // console never messaged or received messages from anyone.
+    public void testNullLastMessageReplyRecipient() throws Exception {
+        final User user1 = ess.getUser(base1);
+        final Console console = Console.getInstance();
 
-                if (ess.getSettings().isLastMessageReplyRecipient()) {
-                    runCommand("r", user1, "This is me sending you a message using /r without you replying!");
-                }
+        assertTrue(ess.getSettings().isLastMessageReplyRecipient());
+        assertNull(user1.getReplyRecipient());
+        assertNull(console.getReplyRecipient());
 
-                // Not really much of a strict test, but just "testing" console output.
-                user1.setAfk(true);
+        runCommand("r", user1, "This is me sending you a message using /r without you replying!");
+        assertNull(user1.getReplyRecipient());
 
-                // Console replies using "/r Hey, son!"
-                //
-                // This throws Exception because the console hasnt messaged anyone.
-                runConsoleCommand("r", "Hey, son!");
-            } else {
-                throw new Exception(); // Needed to prevent build failures.
-            }
-        });
+        user1.setAfk(true);
+        runConsoleCommand("r", "Hey, son!");
+        assertNull(console.getReplyRecipient());
     }
 
     @Test

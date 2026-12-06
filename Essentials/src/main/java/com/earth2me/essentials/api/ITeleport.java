@@ -9,6 +9,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 /**
  * @deprecated This API is not asynchronous and is no longer maintained. Use {@link com.earth2me.essentials.api.IAsyncTeleport IAsyncTeleport}.
  */
+@Deprecated
 public interface ITeleport {
     /**
      * Used to skip teleportPlayer delay when teleporting someone to a location or player.

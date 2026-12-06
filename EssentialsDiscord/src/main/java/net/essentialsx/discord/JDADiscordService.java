@@ -23,30 +23,18 @@ import net.dv8tion.jda.api.events.session.ShutdownEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.utils.cache.CacheFlag;
-import net.ess3.nms.refl.providers.AchievementListenerProvider;
 import net.ess3.nms.refl.providers.AdvancementListenerProvider;
 import net.ess3.provider.providers.PaperAdvancementListenerProvider;
 import net.essentialsx.api.v2.ChatType;
 import net.essentialsx.api.v2.events.discord.DiscordMessageEvent;
-import net.essentialsx.api.v2.services.discord.DiscordService;
-import net.essentialsx.api.v2.services.discord.InteractionController;
-import net.essentialsx.api.v2.services.discord.InteractionException;
-import net.essentialsx.api.v2.services.discord.InteractionMember;
-import net.essentialsx.api.v2.services.discord.InteractionRole;
-import net.essentialsx.api.v2.services.discord.MessageType;
-import net.essentialsx.api.v2.services.discord.Unsafe;
+import net.essentialsx.api.v2.services.discord.*;
 import net.essentialsx.discord.interactions.InteractionControllerImpl;
 import net.essentialsx.discord.interactions.InteractionMemberImpl;
 import net.essentialsx.discord.interactions.InteractionRoleImpl;
 import net.essentialsx.discord.interactions.commands.ExecuteCommand;
 import net.essentialsx.discord.interactions.commands.ListCommand;
 import net.essentialsx.discord.interactions.commands.MessageCommand;
-import net.essentialsx.discord.listeners.BukkitChatListener;
-import net.essentialsx.discord.listeners.BukkitListener;
-import net.essentialsx.discord.listeners.DiscordCommandDispatcher;
-import net.essentialsx.discord.listeners.DiscordListener;
-import net.essentialsx.discord.listeners.EssentialsChatListener;
-import net.essentialsx.discord.listeners.PaperChatListener;
+import net.essentialsx.discord.listeners.*;
 import net.essentialsx.discord.util.ConsoleInjector;
 import net.essentialsx.discord.util.DiscordUtil;
 import net.essentialsx.discord.util.MessageUtil;
@@ -60,11 +48,7 @@ import org.bukkit.plugin.ServicePriority;
 import org.jetbrains.annotations.NotNull;
 
 import javax.security.auth.login.LoginException;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -246,15 +230,11 @@ public class JDADiscordService implements DiscordService, IEssentialsModule {
         updateListener();
 
         try {
-            if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_12_0_R01)) {
-                try {
-                    Class.forName("io.papermc.paper.advancement.AdvancementDisplay");
-                    Bukkit.getPluginManager().registerEvents(new PaperAdvancementListenerProvider(), plugin);
-                } catch (ClassNotFoundException e) {
-                    Bukkit.getPluginManager().registerEvents(new AdvancementListenerProvider(), plugin);
-                }
-            } else {
-                Bukkit.getPluginManager().registerEvents(new AchievementListenerProvider(), plugin);
+            try {
+                Class.forName("io.papermc.paper.advancement.AdvancementDisplay");
+                Bukkit.getPluginManager().registerEvents(new PaperAdvancementListenerProvider(), plugin);
+            } catch (ClassNotFoundException e) {
+                Bukkit.getPluginManager().registerEvents(new AdvancementListenerProvider(), plugin);
             }
         } catch (final Throwable e) {
             logger.log(Level.WARNING, "Error while loading the achievement/advancement listener. You will not receive achievement/advancement notifications on Discord.", e);
@@ -375,7 +355,7 @@ public class JDADiscordService implements DiscordService, IEssentialsModule {
 
         if (getSettings().isUseEssentialsEvents() && plugin.isEssentialsChat()) {
             chatListener = new EssentialsChatListener(this);
-        } else if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_16_5_R01) && VersionUtil.isPaper() && plugin.getEss().getSettings().isUsePaperChatEvent()) {
+        } else if (plugin.getEss().getSettings().isUsePaperChatEvent()) {
             chatListener = new PaperChatListener(this);
         } else {
             chatListener = new BukkitChatListener(this);

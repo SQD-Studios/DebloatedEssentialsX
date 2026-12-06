@@ -4,6 +4,7 @@ import net.essentialsx.api.v2.ChatType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.HandlerList;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Set;
 
@@ -23,8 +24,10 @@ public class LocalChatEvent extends ChatEvent implements Cancellable {
     /**
      * Returns local chat radius used to calculate recipients of this message.
      * <p>
-     * <p>This is not a radius between players: for that use {@link ChatEvent#getRecipients()} and calculate distance
+     *
+     * This is not a radius between players: for that use {@link ChatEvent#getRecipients()} and calculate distance
      * to player who sent the message ({@link ChatEvent#getPlayer()}).
+     *
      * @return Non-squared local chat radius.
      */
     public long getRadius() {
@@ -36,7 +39,7 @@ public class LocalChatEvent extends ChatEvent implements Cancellable {
     }
 
     @Override
-    public HandlerList getHandlers() {
+    public @NonNull HandlerList getHandlers() {
         return handlers;
     }
 }

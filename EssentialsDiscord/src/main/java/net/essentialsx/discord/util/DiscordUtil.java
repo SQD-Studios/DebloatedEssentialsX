@@ -176,11 +176,8 @@ public final class DiscordUtil {
 
         final int rawColor = 0xff000000 | topRole.getColorRaw();
 
-        if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_16_1_R01)) {
-            // Essentials' FormatUtil allows us to not have to use bungee's chatcolor since bukkit's own one doesn't support rgb
-            return FormatUtil.replaceFormat("&#" + Integer.toHexString(rawColor).substring(2));
-        }
-        return FormatUtil.replaceFormat("&" + DownsampleUtil.nearestTo(rawColor));
+        // Essentials' FormatUtil allows us to not have to use bungee's chatcolor since bukkit's own one doesn't support rgb
+        return FormatUtil.replaceFormat("&#" + Integer.toHexString(rawColor).substring(2));
     }
 
     /**

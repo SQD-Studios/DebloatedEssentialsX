@@ -1,41 +1,70 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.craftbukkit.Inventories;
 import com.earth2me.essentials.utils.NumberUtil;
 import com.earth2me.essentials.utils.StringUtil;
-import com.earth2me.essentials.utils.VersionUtil;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.TranslatableException;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.Material;
 import org.bukkit.Server;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
-public class Commandclearinventory extends EssentialsCommand {
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+@Command("clearinventory")
+@Aliases({"ci", "eci", "clean", "eclean", "clear", "eclear", "clearinvent", "eclearinvent", "eclearinventory"})
+@Permission("essentials.clearinventory")
+public class Commandclearinventory {
     private static final int EXTENDED_CAP = 8;
+    private final Essentials ess;
 
-    public Commandclearinventory() {
-        super("clearinventory");
+    public Commandclearinventory(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        parseCommand(server, user.getSource(), commandLabel, args, user.isAuthorized("essentials.clearinventory.others"),
-            user.isAuthorized("essentials.clearinventory.all") || user.isAuthorized("essentials.clearinventory.multiple"));
+    @Executes
+    void run(final CommandSender sender) {
+        execute(sender, "");
     }
 
-    @Override
-    protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        parseCommand(server, sender, commandLabel, args, true, true);
+    @Executes
+    void run(final CommandSender sender, @ClearSuggestions @StringArg(GREEDY) final String arguments) {
+        execute(sender, arguments);
+    }
+
+    private void execute(final CommandSender commandSender, final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        try {
+            final String[] args = arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+");
+            final User user = sender.isPlayer() ? ess.getUser(sender.getPlayer()) : null;
+            final boolean allowOthers = user == null || user.isAuthorized("essentials.clearinventory.others");
+            final boolean allowAll = user == null || user.isAuthorized("essentials.clearinventory.all")
+                || user.isAuthorized("essentials.clearinventory.multiple");
+            parseCommand(ess.getServer(), sender, "clearinventory", args, allowOthers, allowAll);
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "clearinventory");
+        }
     }
 
     private void parseCommand(final Server server, final CommandSource sender, final String commandLabel, final String[] args, final boolean allowOthers, final boolean allowAll)
@@ -120,10 +149,6 @@ public class Commandclearinventory extends EssentialsCommand {
         } else {
             for (final Item item : items) {
                 final ItemStack stack = new ItemStack(item.getMaterial());
-                if (VersionUtil.PRE_FLATTENING) {
-                    //noinspection deprecation
-                    stack.setDurability(item.getData());
-                }
 
                 // can't remove a negative amount of items. (it adds them)
                 if (amount < -1) {
@@ -149,50 +174,37 @@ public class Commandclearinventory extends EssentialsCommand {
         }
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
-        if (user.isAuthorized("essentials.clearinventory.others")) {
-            if (args.length == 1) {
-                final List<String> options = getPlayers(user);
-                if (user.isAuthorized("essentials.clearinventory.all") || user.isAuthorized("essentials.clearinventory.multiple")) {
-                    // Assume that nobody will have the 'all' permission without the 'others' permission
-                    options.add("*");
-                }
-                return options;
-            } else if (args.length == 2) {
-                final List<String> items = new ArrayList<>(getItems());
-                items.add("*");
-                items.add("**");
-                return items;
-            } else {
-                return Collections.emptyList();
-            }
-        } else {
-            if (args.length == 1) {
-                final List<String> items = new ArrayList<>(getItems());
-                items.add("*");
-                items.add("**");
-                return items;
-            } else {
-                return Collections.emptyList();
-            }
-        }
+    @CustomSuggestion
+    public @interface ClearSuggestions {
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            final List<String> options = getPlayers(sender);
-            options.add("*");
-            return options;
-        } else if (args.length == 2) {
-            final List<String> items = new ArrayList<>(getItems());
-            items.add("*");
-            items.add("**");
-            return items;
-        } else {
-            return Collections.emptyList();
+    @ClearSuggestions
+    public static CompletableFuture<Suggestions> suggestArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = org.bukkit.plugin.java.JavaPlugin.getPlugin(Essentials.class);
+        final CommandSource sender = new CommandSource(essentials, context.getSource().getSender());
+        final String[] args = context.getInput().substring(builder.getStart()).split("\\s+", -1);
+        final boolean canTargetOthers = !sender.isPlayer() || sender.isAuthorized("essentials.clearinventory.others");
+        final boolean canClearAll = !sender.isPlayer() || sender.isAuthorized("essentials.clearinventory.all")
+            || sender.isAuthorized("essentials.clearinventory.multiple");
+
+        if (args.length == 1 && canTargetOthers) {
+            for (final User user : essentials.getOnlineUsers()) {
+                if (essentials.canInteractWith(sender, user)) {
+                    builder.suggest(essentials.getSettings().changeTabCompleteName()
+                        ? com.earth2me.essentials.utils.FormatUtil.stripFormat(user.getDisplayName()) : user.getName());
+                }
+            }
+            if (canClearAll) {
+                builder.suggest("*");
+            }
+            return builder.buildFuture();
         }
+
+        final SuggestionsBuilder itemBuilder = args.length > 1
+            ? builder.createOffset(builder.getStart() + args[0].length() + 1) : builder;
+        essentials.getItemDb().listNames().forEach(itemBuilder::suggest);
+        itemBuilder.suggest("*").suggest("**");
+        return itemBuilder.buildFuture();
     }
 
     private String formatCommand(final String commandLabel, final String[] args) {

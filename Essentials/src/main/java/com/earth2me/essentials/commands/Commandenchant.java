@@ -1,87 +1,128 @@
 package com.earth2me.essentials.commands;
 
+import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.Enchantments;
 import com.earth2me.essentials.MetaItemStack;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.utils.StringUtil;
-import com.google.common.collect.Lists;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.TranslatableException;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.paper.Executor;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.Material;
-import org.bukkit.Server;
+import org.bukkit.entity.Player;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.CompletableFuture;
 
-public class Commandenchant extends EssentialsCommand {
-    public Commandenchant() {
-        super("enchant");
+import static net.strokkur.commands.arguments.StringArgType.WORD;
+
+@Command("enchant")
+@Aliases({"eenchant", "enchantment", "eenchantment"})
+@Permission("essentials.enchant")
+public class Commandenchant {
+    private final Essentials essentials;
+
+    public Commandenchant(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
     //TODO: Implement charge costs: final Trade charge = new Trade("enchant-" + enchantmentName, ess);
-    @Override
-    protected void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        final ItemStack stack = user.getItemInHand();
-        if (stack == null || stack.getType() == Material.AIR) {
-            throw new TranslatableException("nothingInHand");
-        }
+    @Executes
+    void run(final @Executor Player player) {
+        enchant(player, null, null);
+    }
 
-        if (args.length == 0) {
-            final Set<String> usableEnchants = new TreeSet<>();
-            for (final Map.Entry<String, Enchantment> entry : Enchantments.entrySet()) {
-                final String name = Enchantments.getRealName(entry.getValue());
-                if (usableEnchants.contains(name) || (user.isAuthorized("essentials.enchantments." + name) && entry.getValue().canEnchantItem(stack))) {
-                    usableEnchants.add(entry.getKey());
+    @Executes
+    void run(final @Executor Player player, @EnchantmentSuggestions @StringArg(WORD) final String enchantmentName) {
+        enchant(player, enchantmentName, null);
+    }
+
+    @Executes
+    void run(final @Executor Player player, @EnchantmentSuggestions @StringArg(WORD) final String enchantmentName, @LevelSuggestions @StringArg(WORD) final String levelArgument) {
+        enchant(player, enchantmentName, levelArgument);
+    }
+
+    private void enchant(final Player player, final String enchantmentName, final String levelArgument) {
+        essentials.recordCommand("enchant");
+        final User user = essentials.getUser(player);
+        try {
+            final ItemStack stack = user.getItemInHand();
+            if (stack == null || stack.getType() == Material.AIR) {
+                throw new TranslatableException("nothingInHand");
+            }
+
+            if (enchantmentName == null) {
+                final Set<String> usableEnchants = new TreeSet<>();
+                for (final Map.Entry<String, Enchantment> entry : Enchantments.entrySet()) {
+                    final String name = Enchantments.getRealName(entry.getValue());
+                    if (usableEnchants.contains(name) || (user.isAuthorized("essentials.enchantments." + name) && entry.getValue().canEnchantItem(stack))) {
+                        usableEnchants.add(entry.getKey());
+                    }
+                }
+                throw new NotEnoughArgumentsException(user.playerTl("enchantments", StringUtil.joinList(usableEnchants.toArray())));
+            }
+
+            int level = 1;
+            if (levelArgument != null) {
+                try {
+                    level = Integer.parseInt(levelArgument);
+                } catch (final NumberFormatException exception) {
+                    throw new NotEnoughArgumentsException();
                 }
             }
-            throw new NotEnoughArgumentsException(user.playerTl("enchantments", StringUtil.joinList(usableEnchants.toArray())));
-        }
 
-        int level = 1;
-        if (args.length > 1) {
-            try {
-                level = Integer.parseInt(args[1]);
-            } catch (final NumberFormatException ex) {
-                throw new NotEnoughArgumentsException();
+            final MetaItemStack metaStack = new MetaItemStack(stack);
+            final Enchantment enchantment = metaStack.getEnchantment(user, enchantmentName);
+            metaStack.addEnchantment(user.getSource(), essentials.getSettings().allowUnsafeEnchantments() && user.isAuthorized("essentials.enchantments.allowunsafe"), enchantment, level);
+            stack.setItemMeta(metaStack.getItemStack().getItemMeta());
+            user.getBase().updateInventory();
+            final String enchantName = Enchantments.getRealName(enchantment).replace('_', ' ');
+            if (level == 0) {
+                user.sendTl("enchantmentRemoved", enchantName);
+            } else {
+                user.sendTl("enchantmentApplied", enchantName);
             }
-        }
-
-        final MetaItemStack metaStack = new MetaItemStack(stack);
-        final Enchantment enchantment = metaStack.getEnchantment(user, args[0]);
-        metaStack.addEnchantment(user.getSource(), ess.getSettings().allowUnsafeEnchantments() && user.isAuthorized("essentials.enchantments.allowunsafe"), enchantment, level);
-        stack.setItemMeta(metaStack.getItemStack().getItemMeta());
-        user.getBase().updateInventory();
-        final String enchantName = Enchantments.getRealName(enchantment).replace('_', ' ');
-        if (level == 0) {
-            user.sendTl("enchantmentRemoved", enchantName);
-        } else {
-            user.sendTl("enchantmentApplied", enchantName);
+        } catch (final Exception exception) {
+            essentials.showError(new CommandSource(essentials, player), exception, "enchant");
         }
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            return new ArrayList<>(Enchantments.keySet());
-        } else if (args.length == 2) {
-            final Enchantment enchantment = Enchantments.getByName(args[0]);
-            if (enchantment == null) {
-                return Collections.emptyList();
+    @CustomSuggestion
+    public @interface EnchantmentSuggestions {
+    }
+
+    @EnchantmentSuggestions
+    public static CompletableFuture<Suggestions> suggestEnchantments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        Enchantments.keySet().forEach(builder::suggest);
+        return builder.buildFuture();
+    }
+
+    @CustomSuggestion
+    public @interface LevelSuggestions {
+    }
+
+    @LevelSuggestions
+    public static CompletableFuture<Suggestions> suggestLevels(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Enchantment enchantment = Enchantments.getByName(context.getArgument("enchantmentName", String.class));
+        if (enchantment != null) {
+            for (int level = enchantment.getStartLevel(); level <= enchantment.getMaxLevel(); level++) {
+                builder.suggest(Integer.toString(level));
             }
-            final int min = enchantment.getStartLevel();
-            final int max = enchantment.getMaxLevel();
-            final List<String> options = Lists.newArrayList();
-            for (int i = min; i <= max; i++) {
-                options.add(Integer.toString(i));
-            }
-            return options;
-        } else {
-            return Collections.emptyList();
         }
+        return builder.buildFuture();
     }
 }

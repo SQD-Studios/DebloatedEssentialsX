@@ -4,10 +4,10 @@ import com.earth2me.essentials.Console;
 import com.earth2me.essentials.utils.DateUtil;
 import com.earth2me.essentials.utils.FormatUtil;
 import com.earth2me.essentials.utils.VersionUtil;
-import net.ess3.api.events.PrivateMessageSentEvent;
 import net.ess3.api.IUser;
 import net.ess3.api.events.AfkStatusChangeEvent;
 import net.ess3.api.events.MuteStatusChangeEvent;
+import net.ess3.api.events.PrivateMessageSentEvent;
 import net.ess3.api.events.VanishStatusChangeEvent;
 import net.ess3.provider.AbstractAchievementEvent;
 import net.essentialsx.api.v2.events.AsyncUserDataLoadEvent;
@@ -17,8 +17,11 @@ import net.essentialsx.api.v2.services.discord.MessageType;
 import net.essentialsx.discord.JDADiscordService;
 import net.essentialsx.discord.util.DiscordUtil;
 import net.essentialsx.discord.util.MessageUtil;
-import org.bukkit.ChatColor;
-import org.bukkit.GameRule;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.GameRules;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -27,8 +30,10 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
+import java.lang.reflect.Method;
 import java.text.MessageFormat;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 public class BukkitListener implements Listener {
     private final JDADiscordService jda;
@@ -62,7 +67,7 @@ public class BukkitListener implements Listener {
                         MessageUtil.sanitizeDiscordMarkdown(event.getRecipient().getName()),
                         MessageUtil.sanitizeDiscordMarkdown(event.getRecipient().getDisplayName()),
                         MessageUtil.sanitizeDiscordMarkdown(event.getMessage())),
-                        event.getSender() instanceof IUser ? ((IUser) event.getSender()).getBase() : null);
+                event.getSender() instanceof IUser ? ((IUser) event.getSender()).getBase() : null);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -112,7 +117,7 @@ public class BukkitListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onQuit(PlayerQuitEvent event) {
         if (!isSilentJoinQuit(event.getPlayer(), "quit") && !isVanishHide(event.getPlayer())) {
-            sendJoinQuitMessage(event.getPlayer(), event.getQuitMessage(), MessageType.DefaultTypes.LEAVE);
+            sendJoinQuitMessage(event.getPlayer(), getQuitMessage(event), MessageType.DefaultTypes.LEAVE);
         }
     }
 
@@ -132,10 +137,10 @@ public class BukkitListener implements Listener {
             return;
         }
         if (event.getValue()) {
-            sendJoinQuitMessage(vanished.getBase(), ChatColor.YELLOW + vanished.getName() + " left the game", MessageType.DefaultTypes.LEAVE);
+            sendJoinQuitMessage(vanished.getBase(), yellowMessage(vanished.getName() + " left the game"), MessageType.DefaultTypes.LEAVE);
             return;
         }
-        sendJoinQuitMessage(vanished.getBase(), ChatColor.YELLOW + vanished.getName() + " joined the game", MessageType.DefaultTypes.JOIN);
+        sendJoinQuitMessage(vanished.getBase(), yellowMessage(vanished.getName() + " joined the game"), MessageType.DefaultTypes.JOIN);
     }
 
     public void sendJoinQuitMessage(final Player player, final String message, MessageType type) {
@@ -157,11 +162,11 @@ public class BukkitListener implements Listener {
         sendDiscordMessage(type,
                 MessageUtil.formatMessage(format,
                         MessageUtil.sanitizeDiscordMarkdown(player.getName()),
-                        MessageUtil.sanitizeDiscordMarkdown(player.getDisplayName()),
+                        MessageUtil.sanitizeDiscordMarkdown(playerDisplayName(player)),
                         MessageUtil.sanitizeDiscordMarkdown(message),
                         onlineCount,
                         jda.getPlugin().getEss().getUsers().getUserCount()),
-                        player);
+                player);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -170,26 +175,19 @@ public class BukkitListener implements Listener {
             return;
         }
 
+        final World world = event.getEntity().getWorld();
         final Boolean showDeathMessages;
-        if (VersionUtil.getServerBukkitVersion().isHigherThan(VersionUtil.v1_12_2_R01)) {
-            showDeathMessages = event.getEntity().getWorld().getGameRuleValue(GameRule.SHOW_DEATH_MESSAGES);
-        } else {
-            if (!event.getEntity().getWorld().isGameRule("showDeathMessages")) {
-                showDeathMessages = null;
-            } else {
-                //noinspection deprecation
-                showDeathMessages = event.getEntity().getWorld().getGameRuleValue("showDeathMessages").equals("true");
-            }
-        }
-        if ((showDeathMessages != null && !showDeathMessages) || event.getDeathMessage() == null || event.getDeathMessage().trim().isEmpty()) {
+        showDeathMessages = world.getGameRuleValue(GameRules.SHOW_DEATH_MESSAGES);
+        final String deathMessage = getDeathMessage(event);
+        if ((showDeathMessages != null && !showDeathMessages) || deathMessage == null || deathMessage.trim().isEmpty()) {
             return;
         }
 
         sendDiscordMessage(MessageType.DefaultTypes.DEATH,
                 MessageUtil.formatMessage(jda.getSettings().getDeathFormat(event.getEntity()),
                         MessageUtil.sanitizeDiscordMarkdown(event.getEntity().getName()),
-                        MessageUtil.sanitizeDiscordMarkdown(event.getEntity().getDisplayName()),
-                        MessageUtil.sanitizeDiscordMarkdown(event.getDeathMessage())),
+                        MessageUtil.sanitizeDiscordMarkdown(playerDisplayName(event.getEntity())),
+                        MessageUtil.sanitizeDiscordMarkdown(deathMessage)),
                 event.getEntity());
     }
 
@@ -219,15 +217,14 @@ public class BukkitListener implements Listener {
             return;
         }
 
-        if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_13_0_R01)
-                && Boolean.FALSE.equals(event.getPlayer().getWorld().getGameRuleValue(GameRule.ANNOUNCE_ADVANCEMENTS))) {
+        if (Boolean.FALSE.equals(getAdvancementMessagesRule(event.getPlayer().getWorld()))) {
             return;
         }
 
         sendDiscordMessage(MessageType.DefaultTypes.ADVANCEMENT,
                 MessageUtil.formatMessage(jda.getSettings().getAdvancementFormat(event.getPlayer()),
                         MessageUtil.sanitizeDiscordMarkdown(event.getPlayer().getName()),
-                        MessageUtil.sanitizeDiscordMarkdown(event.getPlayer().getDisplayName()),
+                        MessageUtil.sanitizeDiscordMarkdown(playerDisplayName(event.getPlayer())),
                         event.getName()),
                 event.getPlayer());
     }
@@ -254,8 +251,8 @@ public class BukkitListener implements Listener {
         sendDiscordMessage(MessageType.DefaultTypes.KICK,
                 MessageUtil.formatMessage(jda.getSettings().getKickFormat(),
                         MessageUtil.sanitizeDiscordMarkdown(event.getPlayer().getName()),
-                        MessageUtil.sanitizeDiscordMarkdown(event.getPlayer().getDisplayName()),
-                        MessageUtil.sanitizeDiscordMarkdown(event.getReason())));
+                        MessageUtil.sanitizeDiscordMarkdown(playerDisplayName(event.getPlayer())),
+                        MessageUtil.sanitizeDiscordMarkdown(getKickReason(event))));
     }
 
     private boolean isVanishHide(final Player player) {
@@ -280,16 +277,77 @@ public class BukkitListener implements Listener {
             }
 
             name = MessageUtil.formatMessage(jda.getSettings().getMcToDiscordNameFormat(player),
-                player.getName(),
-                player.getDisplayName(),
-                jda.getPlugin().getEss().getSettings().getWorldAlias(player.getWorld().getName()),
-                FormatUtil.stripEssentialsFormat(jda.getPlugin().getEss().getPermissionsHandler().getPrefix(player)),
-                FormatUtil.stripEssentialsFormat(jda.getPlugin().getEss().getPermissionsHandler().getSuffix(player)),
-                jda.getGuild().getMember(jda.getJda().getSelfUser()).getEffectiveName());
+                    player.getName(),
+                    playerDisplayName(player),
+                    jda.getPlugin().getEss().getSettings().getWorldAlias(player.getWorld().getName()),
+                    FormatUtil.stripEssentialsFormat(jda.getPlugin().getEss().getPermissionsHandler().getPrefix(player)),
+                    FormatUtil.stripEssentialsFormat(jda.getPlugin().getEss().getPermissionsHandler().getSuffix(player)),
+                    jda.getGuild().getMember(jda.getJda().getSelfUser()).getEffectiveName());
 
             uuid = player.getUniqueId();
         }
 
         DiscordUtil.dispatchDiscordMessage(jda, messageType, message, false, avatarUrl, name, uuid);
     }
+
+    private static String playerDisplayName(final Player player) {
+        return componentMessageOrFallback(player, Player.class, "displayName", () -> oldPlayerDisplayName(player));
+    }
+
+    private static String getQuitMessage(final PlayerQuitEvent event) {
+        return componentMessageOrFallback(event, PlayerQuitEvent.class, "quitMessage", () -> oldQuitMessage(event));
+    }
+
+    private static String getDeathMessage(final PlayerDeathEvent event) {
+        return componentMessageOrFallback(event, PlayerDeathEvent.class, "deathMessage", () -> oldDeathMessage(event));
+    }
+
+    private static String getKickReason(final PlayerKickEvent event) {
+        return componentMessageOrFallback(event, PlayerKickEvent.class, "reason", () -> oldKickReason(event));
+    }
+
+    private static String componentMessageOrFallback(final Object source, final Class<?> sourceClass, final String methodName, final Supplier<String> fallback) {
+        try {
+            final Method method = sourceClass.getMethod(methodName);
+            final Object component = method.invoke(source);
+            return component == null ? null : legacyText((Component) component);
+        } catch (final NoSuchMethodException ignored) {
+        } catch (final ReflectiveOperationException e) {
+            throw new IllegalStateException("Unable to read component message " + methodName, e);
+        }
+        return fallback.get();
+    }
+
+    private static String oldPlayerDisplayName(final Player player) {
+        //noinspection deprecation
+        return player.getDisplayName();
+    }
+
+    private static String oldQuitMessage(final PlayerQuitEvent event) {
+        //noinspection deprecation
+        return event.getQuitMessage();
+    }
+
+    private static String oldDeathMessage(final PlayerDeathEvent event) {
+        //noinspection deprecation
+        return event.getDeathMessage();
+    }
+
+    private static String oldKickReason(final PlayerKickEvent event) {
+        //noinspection deprecation
+        return event.getReason();
+    }
+
+    private static String legacyText(final Component component) {
+        return component == null ? null : LegacyComponentSerializer.legacySection().serialize(component);
+    }
+
+    private static String yellowMessage(final String message) {
+        return LegacyComponentSerializer.legacySection().serialize(Component.text(message, NamedTextColor.YELLOW));
+    }
+
+    private static Boolean getAdvancementMessagesRule(final World world) {
+        return world.getGameRuleValue(GameRules.SHOW_ADVANCEMENT_MESSAGES);
+    }
+
 }

@@ -1,6 +1,7 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.textreader.HelpInput;
 import com.earth2me.essentials.textreader.IText;
@@ -10,28 +11,60 @@ import com.earth2me.essentials.textreader.TextPager;
 import com.earth2me.essentials.adventure.AdventureUtil;
 import com.earth2me.essentials.utils.NumberUtil;
 import net.ess3.provider.KnownCommandsProvider;
-import org.bukkit.Server;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginIdentifiableCommand;
+import org.bukkit.plugin.Plugin;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.MissingResourceException;
+import java.util.concurrent.CompletableFuture;
 
-public class Commandhelp extends EssentialsCommand {
-    public Commandhelp() {
-        super("help");
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+@net.strokkur.commands.Command("help")
+@Aliases("ehelp")
+@Permission("essentials.help")
+public class Commandhelp {
+    private final Essentials ess;
+
+    public Commandhelp(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    protected void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
+    @Executes
+    void run(final CommandSender sender) {
+        execute(sender, "");
+    }
+
+    @Executes
+    void run(final CommandSender sender, @HelpSuggestions @StringArg(GREEDY) final String arguments) {
+        execute(sender, arguments);
+    }
+
+    private void execute(final CommandSender commandSender, final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        if (!sender.isPlayer()) {
+            sender.sendTl("helpConsole");
+            return;
+        }
+        final User user = ess.getUser(sender.getPlayer());
+        final String[] args = arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+");
+        try {
         final IText output;
         String pageStr = args.length > 0 ? args[0] : null;
         String chapterPageStr = args.length > 1 ? args[1] : null;
-        String command = commandLabel;
+        String command = "help";
         final IText input = new TextInput(user.getSource(), "help", false, ess);
 
         if (input.getLines().isEmpty()) {
@@ -41,10 +74,9 @@ public class Commandhelp extends EssentialsCommand {
                     if (knownCmd.getKey().equalsIgnoreCase(cmd)) {
                         final Command bukkit = knownCmd.getValue();
                         final boolean isEssCommand = bukkit instanceof PluginIdentifiableCommand && ((PluginIdentifiableCommand) bukkit).getPlugin().equals(ess);
-                        final IEssentialsCommand essCommand = isEssCommand ? ess.getCommandMap().get(bukkit.getName()) : null;
                         user.sendTl("commandHelpLine1", cmd);
                         String description = bukkit.getDescription();
-                        if (essCommand != null) {
+                        if (isEssCommand) {
                             try {
                                 description = user.playerTl(bukkit.getName() + "CommandDescription");
                             } catch (MissingResourceException ignored) {}
@@ -52,13 +84,7 @@ public class Commandhelp extends EssentialsCommand {
                         user.sendTl("commandHelpLine2", description);
                         user.sendTl("commandHelpLine4", bukkit.getAliases().toString());
                         user.sendTl("commandHelpLine3");
-                        if (essCommand != null && !essCommand.getUsageStrings().isEmpty()) {
-                            for (Map.Entry<String, String> usage : essCommand.getUsageStrings().entrySet()) {
-                                user.sendTl("commandHelpLineUsage", AdventureUtil.parsed(usage.getKey().replace("<command>", cmd)), AdventureUtil.parsed(user.playerTl(usage.getValue())));
-                            }
-                        } else {
-                            user.sendMessage(bukkit.getUsage());
-                        }
+                        user.sendMessage(bukkit.getUsage());
                         return;
                     }
                 }
@@ -81,21 +107,27 @@ public class Commandhelp extends EssentialsCommand {
         }
         final TextPager pager = new TextPager(output);
         pager.showPage(pageStr, chapterPageStr, command, user.getSource());
-    }
-
-    @Override
-    protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        sender.sendTl("helpConsole");
-    }
-
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            final List<String> suggestions = new ArrayList<>(getCommands(server));
-            suggestions.addAll(getPlugins(server));
-            return suggestions;
-        } else {
-            return Collections.emptyList();
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "help");
         }
+    }
+
+    @CustomSuggestion
+    public @interface HelpSuggestions {
+    }
+
+    @HelpSuggestions
+    public static CompletableFuture<Suggestions> suggestArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = org.bukkit.plugin.java.JavaPlugin.getPlugin(Essentials.class);
+        final String[] args = context.getInput().substring(builder.getStart()).split("\\s+", -1);
+        if (args.length == 1) {
+            for (final String command : essentials.provider(KnownCommandsProvider.class).getKnownCommands().keySet()) {
+                builder.suggest(command);
+            }
+            for (final Plugin plugin : essentials.getServer().getPluginManager().getPlugins()) {
+                builder.suggest(plugin.getName());
+            }
+        }
+        return builder.buildFuture();
     }
 }

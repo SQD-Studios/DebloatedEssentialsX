@@ -1,26 +1,44 @@
 package com.earth2me.essentials.commands;
 
-import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
-public class Commandrtoggle extends EssentialsToggleCommand {
-    public Commandrtoggle() {
-        super("rtoggle", "essentials.rtoggle.others");
+import static net.strokkur.commands.arguments.StringArgType.WORD;
+
+@Command("rtoggle")
+@Aliases({"ertoggle", "replytoggle", "ereplytoggle"})
+@Permission("essentials.rtoggle")
+public class Commandrtoggle {
+    private static final String OTHERS_PERMISSION = "essentials.rtoggle.others";
+    private final Essentials essentials;
+
+    public Commandrtoggle(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        handleToggleWithArgs(server, user, args);
+    @Executes
+    void toggleSelf(final @net.strokkur.commands.paper.Executor Player player) {
+        ToggleCommandSupport.execute(essentials, player, "rtoggle", OTHERS_PERMISSION, null, null, this::togglePlayer);
     }
 
-    @Override
-    public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        toggleOtherPlayers(server, sender, args);
+    @Executes
+    void toggleArgument(final CommandSender sender, @StringArg(WORD) final String argument) {
+        ToggleCommandSupport.execute(essentials, sender, "rtoggle", OTHERS_PERMISSION, argument, null, this::togglePlayer);
     }
 
-    @Override
-    protected void togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
+    @Executes
+    void toggleTargetWithState(final CommandSender sender, @StringArg(WORD) final String target, @StringArg(WORD) final String state) {
+        ToggleCommandSupport.execute(essentials, sender, "rtoggle", OTHERS_PERMISSION, target, state, this::togglePlayer);
+    }
+
+    private void togglePlayer(final com.earth2me.essentials.CommandSource sender, final User user, Boolean enabled) {
         if (enabled == null) {
             enabled = !user.isLastMessageReplyRecipient();
         }

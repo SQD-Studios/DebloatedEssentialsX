@@ -1,8 +1,8 @@
 package com.earth2me.essentials.commands.essentials;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.adventure.ComponentHolder;
-import com.earth2me.essentials.commands.EssentialsTreeNode;
 import com.earth2me.essentials.economy.EconomyLayer;
 import com.earth2me.essentials.economy.EconomyLayers;
 import com.earth2me.essentials.utils.VersionUtil;
@@ -10,11 +10,14 @@ import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.bukkit.plugin.PluginManager;
+import org.bukkit.command.CommandSender;
+import net.strokkur.commands.Executes;
 
 import java.util.Arrays;
 import java.util.List;
 
-public class VersionCommand extends EssentialsTreeNode {
+public class VersionCommand {
+    private final Essentials ess;
     private static final List<String> versionPlugins = Arrays.asList(
             "Vault", // API
             "Reserve", // API
@@ -36,12 +39,13 @@ public class VersionCommand extends EssentialsTreeNode {
             "NoEncryption"
     );
 
-    public VersionCommand() {
-        super("version", "ver");
+    public VersionCommand(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    protected void run(CommandSource sender, String commandLabel, String[] args) throws Exception {
+    @Executes
+    public void run(final CommandSender commandSender) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
         if (sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essentials.version")) return;
 
         boolean isMismatched = false;

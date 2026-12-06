@@ -17,12 +17,15 @@ import net.ess3.api.events.SignBreakEvent;
 import net.ess3.api.events.SignCreateEvent;
 import net.ess3.api.events.SignInteractEvent;
 import net.ess3.provider.SignDataProvider;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.Sign;
 import org.bukkit.block.data.Directional;
+import org.bukkit.block.sign.Side;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.inventory.ItemStack;
@@ -78,7 +81,8 @@ public class EssentialsSign {
             return false;
 
         // Validate that the sign is actually an essentials sign
-        final String signName = ChatColor.stripColor(sign.getLine(0)).replaceAll("[^a-zA-Z]", "");
+        final String signName = PlainTextComponentSerializer.plainText().serialize(
+                LegacyComponentSerializer.legacySection().deserialize(sign.getLine(0))).replaceAll("[^a-zA-Z]", "");
         for (final EssentialsSign essSign : ess.getSettings().enabledSigns()) {
             if (essSign.getName().equalsIgnoreCase(signName))
                 return true;
@@ -88,12 +92,6 @@ public class EssentialsSign {
     }
 
     private static BlockFace getWallSignFacing(final Block block) {
-        if (VersionUtil.PRE_FLATTENING) {
-            //noinspection deprecation
-            final org.bukkit.material.Sign signMat = (org.bukkit.material.Sign) block.getState().getData();
-            return signMat.getFacing();
-        }
-
         final Directional signData = (Directional) block.getState().getBlockData();
         return signData.getFacing();
     }
@@ -528,19 +526,22 @@ public class EssentialsSign {
         @Override
         public final String getLine(final int index) {
             final StringBuilder builder = new StringBuilder();
-            for (final char c : event.getLine(index).toCharArray()) {
+            final String line;
+            final Component component = event.line(index);
+            line = component == null ? "" : LegacyComponentSerializer.legacySection().serialize(component);
+            for (final char c : line.toCharArray()) {
                 if (c < 0xF700 || c > 0xF747) {
                     builder.append(c);
                 }
             }
             return builder.toString();
-            //return event.getLine(index); // Above code can be removed and replaced with this line when https://github.com/Bukkit/Bukkit/pull/982 is merged.
         }
 
         @Override
         public final void setLine(final int index, final String text) {
-            event.setLine(index, text);
-            sign.setLine(index, text);
+            final Component component = LegacyComponentSerializer.legacySection().deserialize(text);
+            event.line(index, component);
+            sign.getSide(event.getSide()).line(index, component);
             updateSign();
         }
 
@@ -568,18 +569,19 @@ public class EssentialsSign {
         @Override
         public final String getLine(final int index) {
             final StringBuilder builder = new StringBuilder();
-            for (final char c : getSign().getLine(index).toCharArray()) {
+            final String line;
+            line = LegacyComponentSerializer.legacySection().serialize(getSign().getSide(Side.FRONT).line(index));
+            for (final char c : line.toCharArray()) {
                 if (c < 0xF700 || c > 0xF747) {
                     builder.append(c);
                 }
             }
             return builder.toString();
-            //return event.getLine(index); // Above code can be removed and replaced with this line when https://github.com/Bukkit/Bukkit/pull/982 is merged.
         }
 
         @Override
         public final void setLine(final int index, final String text) {
-            sign.setLine(index, text);
+            sign.getSide(Side.FRONT).line(index, LegacyComponentSerializer.legacySection().deserialize(text));
             updateSign();
         }
 

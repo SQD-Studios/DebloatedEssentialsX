@@ -18,10 +18,6 @@ public abstract class PaperChatListenerProvider implements Listener {
     private final LegacyComponentSerializer serializer;
     private final Map<AsyncChatEvent, PaperChatEvent> eventMap = new IdentityHashMap<>();
 
-    public PaperChatListenerProvider() {
-        this(true);
-    }
-
     public PaperChatListenerProvider(final boolean formatParsing) {
         this.formatParsing = formatParsing;
         this.serializer = LegacyComponentSerializer.builder()

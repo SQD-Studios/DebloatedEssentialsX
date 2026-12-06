@@ -1,6 +1,7 @@
 package com.earth2me.essentials.signs;
 
 import com.earth2me.essentials.ChargeException;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.Trade;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.commands.Commandrepair;
@@ -31,8 +32,7 @@ public class SignRepair extends EssentialsSign {
         final Trade charge = getTrade(sign, 2, ess);
         charge.isAffordableFor(player);
 
-        final Commandrepair command = new Commandrepair();
-        command.setEssentials(ess);
+        final Commandrepair command = new Commandrepair((Essentials) ess);
 
         try {
             if (sign.getLine(1).equalsIgnoreCase("hand")) {

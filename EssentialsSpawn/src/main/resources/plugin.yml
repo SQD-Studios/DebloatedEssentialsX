@@ -6,16 +6,7 @@ website: https://essentialsx.net/
 description: Provides spawn control commands, utilizing Essentials.
 authors: [Zenexer, ementalo, Aelux, Brettflan, KimKandor, snowleo, ceulemans, Xeology, KHobbits, SupaHam, mdcfe, DoNotSpamPls, JRoy]
 depend: [Essentials]
-api-version: 1.13
-commands:
-  setspawn:
-    description: Sets the spawn point to your current position.
-    usage: /<command> <group>
-    aliases: [esetspawn]
-  spawn:
-    description: Teleports to the spawn point.
-    usage: /<command> [player]
-    aliases: [espawn]
+api-version: 1.21.11
 permissions:
   essentials.spawn:
     description: Allows access to the /spawn command

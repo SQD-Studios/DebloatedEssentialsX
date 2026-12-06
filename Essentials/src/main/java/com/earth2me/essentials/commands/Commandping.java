@@ -1,21 +1,36 @@
 package com.earth2me.essentials.commands;
 
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.CommandSource;
 import com.earth2me.essentials.utils.FormatUtil;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.command.CommandSender;
 
-// This command can be used to echo messages to the users screen, mostly useless but also an #EasterEgg
-public class Commandping extends EssentialsCommand {
-    public Commandping() {
-        super("ping");
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+@Command("ping")
+@Aliases({"echo", "eecho", "eping", "pong", "epong"})
+@Permission("essentials.ping")
+public class Commandping {
+    private final Essentials essentials;
+
+    public Commandping(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length == 0) {
-            sender.sendTl("pong");
-        } else {
-            sender.sendMessage(FormatUtil.replaceFormat(getFinalArg(args, 0)));
-        }
+    @Executes
+    void run(final CommandSender sender) {
+        essentials.recordCommand("ping");
+        new CommandSource(essentials, sender).sendTl("pong");
+    }
+
+    @Executes
+    void echo(final CommandSender sender, @StringArg(GREEDY) final String message) {
+        essentials.recordCommand("ping");
+        sender.sendMessage(FormatUtil.replaceFormat(message));
     }
 }

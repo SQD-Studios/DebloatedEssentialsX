@@ -1,22 +1,32 @@
 package com.earth2me.essentials.commands;
 
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.paper.Executor;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.entity.Player;
 
-public class Commandclearinventoryconfirmtoggle extends EssentialsCommand {
+@Command("clearinventoryconfirmtoggle")
+@Aliases({"eclearinventoryconfirmtoggle", "clearconfirm", "eclearconfirm"})
+@Permission("essentials.clearinventoryconfirmtoggle")
+public class Commandclearinventoryconfirmtoggle {
+    private final Essentials essentials;
 
-    public Commandclearinventoryconfirmtoggle() {
-        super("clearinventoryconfirmtoggle");
+    public Commandclearinventoryconfirmtoggle(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        boolean confirmingClear = !user.isPromptingClearConfirm();
-        if (commandLabel.toLowerCase().endsWith("on")) {
-            confirmingClear = true;
-        } else if (commandLabel.toLowerCase().endsWith("off")) {
-            confirmingClear = false;
-        }
+    @Executes
+    void toggle(final @Executor Player player) {
+        essentials.recordCommand("clearinventoryconfirmtoggle");
+        final User user = essentials.getUser(player);
+        setConfirmingClear(user, !user.isPromptingClearConfirm());
+    }
+
+    static void setConfirmingClear(final User user, final boolean confirmingClear) {
         user.setPromptingClearConfirm(confirmingClear);
         if (confirmingClear) {
             user.sendTl("clearInventoryConfirmToggleOn");
@@ -26,4 +36,3 @@ public class Commandclearinventoryconfirmtoggle extends EssentialsCommand {
         user.setConfirmingClearCommand(null);
     }
 }
-

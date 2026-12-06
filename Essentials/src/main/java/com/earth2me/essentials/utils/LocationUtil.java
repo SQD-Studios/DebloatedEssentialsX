@@ -47,7 +47,7 @@ public final class LocationUtil {
         if (!Essentials.TESTING) {
             // Materials from Material.isTransparent()
             for (final Material mat : Material.values()) {
-                if (mat.isTransparent()) {
+                if (isTransparent(mat)) {
                     HOLLOW_MATERIALS.add(mat);
                 }
             }
@@ -83,6 +83,10 @@ public final class LocationUtil {
     }
 
     private LocationUtil() {
+    }
+
+    private static boolean isTransparent(final Material material) {
+        return material.isBlock() && !material.isOccluding();
     }
 
     public static void setIsWaterSafe(final boolean isWaterSafe) {

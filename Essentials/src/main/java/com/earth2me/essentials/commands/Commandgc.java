@@ -1,26 +1,38 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.utils.DateUtil;
 import com.earth2me.essentials.utils.NumberUtil;
 import net.ess3.provider.TileEntityProvider;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.ChatColor;
 import org.bukkit.Chunk;
-import org.bukkit.Server;
 import org.bukkit.World;
+import org.bukkit.command.CommandSender;
 
 import java.lang.management.ManagementFactory;
 import java.util.List;
 import java.util.logging.Level;
 
-public class Commandgc extends EssentialsCommand {
-    public Commandgc() {
-        super("gc");
+@Command("gc")
+@Aliases({"lag", "elag", "egc", "mem", "emem", "memory", "ememory", "uptime", "euptime", "tps", "etps", "entities", "eentities"})
+@Permission("essentials.gc")
+public class Commandgc {
+    private final Essentials essentials;
+
+    public Commandgc(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        final double tps = ess.getTimer().getAverageTPS();
+    @Executes
+    void run(final CommandSender commandSender) {
+        essentials.recordCommand("gc");
+        final CommandSource sender = new CommandSource(essentials, commandSender);
+        final double tps = essentials.getTimer().getAverageTPS();
         final ChatColor color;
         if (tps >= 18.0) {
             color = ChatColor.GREEN;
@@ -36,11 +48,11 @@ public class Commandgc extends EssentialsCommand {
         sender.sendTl("gctotal", Runtime.getRuntime().totalMemory() / 1024 / 1024);
         sender.sendTl("gcfree", Runtime.getRuntime().freeMemory() / 1024 / 1024);
 
-        final List<World> worlds = server.getWorlds();
-        final TileEntityProvider tileEntityProvider = ess.provider(TileEntityProvider.class);
-        for (final World w : worlds) {
+        final List<World> worlds = essentials.getServer().getWorlds();
+        final TileEntityProvider tileEntityProvider = essentials.provider(TileEntityProvider.class);
+        for (final World world : worlds) {
             String worldType = "World";
-            switch (w.getEnvironment()) {
+            switch (world.getEnvironment()) {
                 case NETHER:
                     worldType = "Nether";
                     break;
@@ -52,14 +64,14 @@ public class Commandgc extends EssentialsCommand {
             int tileEntities = 0;
 
             try {
-                for (final Chunk chunk : w.getLoadedChunks()) {
+                for (final Chunk chunk : world.getLoadedChunks()) {
                     tileEntities += tileEntityProvider.getTileEntities(chunk).length;
                 }
-            } catch (final java.lang.ClassCastException ex) {
-                ess.getLogger().log(Level.SEVERE, "Corrupted chunk data on world " + w, ex);
+            } catch (final ClassCastException exception) {
+                essentials.getLogger().log(Level.SEVERE, "Corrupted chunk data on world " + world, exception);
             }
 
-            sender.sendTl("gcWorld", worldType, w.getName(), w.getLoadedChunks().length, w.getEntities().size(), tileEntities);
+            sender.sendTl("gcWorld", worldType, world.getName(), world.getLoadedChunks().length, world.getEntities().size(), tileEntities);
         }
     }
 }

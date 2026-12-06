@@ -321,11 +321,7 @@ public enum MobData {
         } else if (this.value.equals(Data.BABY)) {
             ((Ageable) spawned).setBaby();
         } else if (this.value.equals(Data.CHEST)) {
-            if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_11_R01)) {
-                ((ChestedHorse) spawned).setCarryingChest(true);
-            } else {
-                ((Horse) spawned).setCarryingChest(true);
-            }
+            ((ChestedHorse) spawned).setCarryingChest(true);
         } else if (this.value.equals(Data.ADULTZOMBIE)) {
             ((Zombie) spawned).setBaby(false);
         } else if (this.value.equals(Data.BABYZOMBIE)) {
@@ -422,8 +418,6 @@ public enum MobData {
             MobCompat.setNautilusSaddle(spawned, target);
         } else if (this.value.equals(Data.ZOMBIENAUTILUSSADDLE)) {
             MobCompat.setNautilusSaddle(spawned, target);
-        } else if (this.value instanceof MobCompat.BoatVariant) {
-            MobCompat.setBoatVariant(spawned, (MobCompat.BoatVariant) this.value);
         } else if (this.value instanceof String) {
             final String[] split = ((String) this.value).split(":");
             switch (split[0]) {

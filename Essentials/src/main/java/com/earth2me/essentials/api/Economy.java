@@ -15,6 +15,7 @@ import org.bukkit.entity.Player;
 import java.io.File;
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -50,7 +51,7 @@ public class Economy {
                 throw new RuntimeException("Error while creating userdata directory!");
             }
         }
-        final UUID npcUUID = UUID.nameUUIDFromBytes(("NPC:" + name).getBytes(Charsets.UTF_8));
+        final UUID npcUUID = UUID.nameUUIDFromBytes(("NPC:" + name).getBytes(StandardCharsets.UTF_8));
         final File npcFile = new File(folder, npcUUID + ".yml");
         if (npcFile.exists()) {
             ess.getLogger().log(Level.SEVERE, MessageFormat.format(WARN_NPC_RECREATE_1, name, npcUUID.toString()), new RuntimeException());
@@ -621,9 +622,9 @@ public class Economy {
      * @param amount The amount of money the user should have
      * @return true, if the user has more or an equal amount of money
      * @throws UserDoesNotExistException If a user by that name does not exist
-     * @throws ArithmeticException
      * @deprecated Usernames can change, use {@link Economy#hasEnough(UUID, BigDecimal)} or {@link Economy#hasEnough(User, BigDecimal)}
      */
+    @Deprecated
     public static boolean hasEnough(final String name, final BigDecimal amount) throws UserDoesNotExistException, ArithmeticException {
         final User user = getUserByName(name);
         if (user == null) {
@@ -637,7 +638,6 @@ public class Economy {
      * @param amount The amount of money the user should have
      * @return true, if the user has more or an equal amount of money
      * @throws UserDoesNotExistException If a user by that UUID does not exist
-     * @throws ArithmeticException
      */
     public static boolean hasEnough(final UUID uuid, final BigDecimal amount) throws ArithmeticException, UserDoesNotExistException {
         final User user = getUserByUUID(uuid);

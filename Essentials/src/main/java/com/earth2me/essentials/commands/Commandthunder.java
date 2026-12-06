@@ -1,47 +1,87 @@
 package com.earth2me.essentials.commands;
 
+import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.utils.CommonPlaceholders;
-import com.google.common.collect.Lists;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.paper.Executor;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.World;
+import org.bukkit.entity.Player;
 
-import java.util.Collections;
-import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
-public class Commandthunder extends EssentialsCommand {
-    public Commandthunder() {
-        super("thunder");
+import static net.strokkur.commands.arguments.StringArgType.WORD;
+
+@Command("thunder")
+@Aliases("ethunder")
+@Permission("essentials.thunder")
+public class Commandthunder {
+    private final Essentials essentials;
+
+    public Commandthunder(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        if (args.length == 0) {
-            throw new NotEnoughArgumentsException();
-        }
+    @Executes
+    void run(final @Executor Player player, @ThunderStateSuggestions @StringArg(WORD) final String state) {
+        setThunder(player, state, null);
+    }
 
+    @Executes
+    void runWithDuration(final @Executor Player player, @ThunderStateSuggestions @StringArg(WORD) final String state,
+                         @ThunderDurationSuggestions @StringArg(WORD) final String duration) {
+        setThunder(player, state, duration);
+    }
+
+    private void setThunder(final Player player, final String state, final String duration) {
+        essentials.recordCommand("thunder");
+        final User user = essentials.getUser(player);
         final World world = user.getWorld();
-        final boolean setThunder = args[0].equalsIgnoreCase("true");
+        final boolean setThunder = state.equalsIgnoreCase("true");
+        world.setThundering(setThunder);
 
-        if (args.length == 1) {
-            world.setThundering(setThunder);
+        if (duration == null) {
             user.sendTl("thunder", CommonPlaceholders.enableDisable(user.getSource(), setThunder));
             return;
         }
 
-        world.setThundering(setThunder);
-        world.setThunderDuration(Integer.parseInt(args[1]) * 20);
-        user.sendTl("thunderDuration", CommonPlaceholders.enableDisable(user.getSource(), setThunder), Integer.parseInt(args[1]));
+        try {
+            final int durationSeconds = Integer.parseInt(duration);
+            world.setThunderDuration(durationSeconds * 20);
+            user.sendTl("thunderDuration", CommonPlaceholders.enableDisable(user.getSource(), setThunder), durationSeconds);
+        } catch (final NumberFormatException exception) {
+            essentials.showError(new CommandSource(essentials, player), exception, "thunder");
+        }
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            return Lists.newArrayList("true", "false");
-        } else if (args.length == 2) {
-            return COMMON_DATE_DIFFS;
-        } else {
-            return Collections.emptyList();
-        }
+    @CustomSuggestion
+    public @interface ThunderStateSuggestions {
+    }
+
+    @ThunderStateSuggestions
+    public static CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestStates(
+            final com.mojang.brigadier.context.CommandContext<io.papermc.paper.command.brigadier.CommandSourceStack> context,
+            final com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        builder.suggest("true");
+        builder.suggest("false");
+        return builder.buildFuture();
+    }
+
+    @CustomSuggestion
+    public @interface ThunderDurationSuggestions {
+    }
+
+    @ThunderDurationSuggestions
+    public static CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestDurations(
+            final com.mojang.brigadier.context.CommandContext<io.papermc.paper.command.brigadier.CommandSourceStack> context,
+            final com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        CommandSuggestionUtil.COMMON_DATE_DIFFS.forEach(builder::suggest);
+        return builder.buildFuture();
     }
 }

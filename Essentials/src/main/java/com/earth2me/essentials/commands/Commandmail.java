@@ -2,6 +2,7 @@ package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
 import com.earth2me.essentials.Console;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.messaging.IMessageRecipient;
 import com.earth2me.essentials.textreader.SimpleTextPager;
@@ -10,32 +11,72 @@ import com.earth2me.essentials.utils.DateUtil;
 import com.earth2me.essentials.utils.FormatUtil;
 import com.earth2me.essentials.utils.NumberUtil;
 import com.earth2me.essentials.utils.StringUtil;
-import com.google.common.collect.Lists;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.TranslatableException;
 import net.essentialsx.api.v2.services.mail.MailMessage;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.Server;
+import org.bukkit.command.CommandSender;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
-public class Commandmail extends EssentialsCommand {
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+@Command("mail")
+@Aliases({"email", "eemail", "memo", "ememo"})
+@Permission("essentials.mail")
+public class Commandmail {
     private static int mailsPerMinute = 0;
     private static long timestamp = 0;
+    private static final List<String> COMMON_DATE_DIFFS = List.of("1m", "5m", "10m", "1h", "1d", "1w");
+    private final Essentials ess;
 
-    public Commandmail() {
-        super("mail");
+    public Commandmail(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
+    @Executes
+    void run(final CommandSender sender) {
+        execute(sender, "");
+    }
+
+    @Executes
+    void run(final CommandSender sender, @MailSuggestions @StringArg(GREEDY) final String arguments) {
+        execute(sender, arguments);
+    }
+
+    private void execute(final CommandSender commandSender, final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        final String[] args = arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+");
+        try {
+            if (sender.isPlayer()) {
+                runPlayer(ess.getServer(), ess.getUser(sender.getPlayer()), args);
+            } else {
+                runConsole(ess.getServer(), sender, args);
+            }
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "mail");
+        }
+    }
+
+    private void runPlayer(final Server server, final User user, final String[] args) throws Exception {
         if (args.length >= 1 && "read".equalsIgnoreCase(args[0])) {
             final ArrayList<MailMessage> mail = user.getMailMessages();
             if (mail == null || mail.size() == 0) {
                 user.sendTl("noMail");
-                throw new NoChargeException();
+                return;
             }
 
             final SimpleTranslatableText input = new SimpleTranslatableText();
@@ -53,11 +94,11 @@ public class Commandmail extends EssentialsCommand {
 
             if (input.getLines().isEmpty()) {
                 user.sendTl("noMail");
-                throw new NoChargeException();
+                return;
             }
 
             final SimpleTextPager pager = new SimpleTextPager(input);
-            pager.showPage(user.getSource(), args.length > 1 ? args[1] : null, commandLabel + " " + args[0]);
+            pager.showPage(user.getSource(), args.length > 1 ? args[1] : null, "mail " + args[0]);
 
             user.sendTl("mailClear");
             user.setMailList(mail);
@@ -186,13 +227,13 @@ public class Commandmail extends EssentialsCommand {
             final ArrayList<MailMessage> mails = mailUser.getMailMessages();
             if (mails == null || mails.isEmpty()) {
                 user.sendTl(mailUser == user ? "noMail" : "noMailOther", mailUser.getDisplayName());
-                throw new NoChargeException();
+                return;
             }
 
             if (toRemove > 0) {
                 if (toRemove > mails.size()) {
                     user.sendTl("mailClearIndex", mails.size());
-                    throw new NoChargeException();
+                    return;
                 }
                 mails.remove(toRemove - 1);
                 mailUser.setMailList(mails);
@@ -215,10 +256,9 @@ public class Commandmail extends EssentialsCommand {
         throw new NotEnoughArgumentsException();
     }
 
-    @Override
-    protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
+    private void runConsole(final Server server, final CommandSource sender, final String[] args) throws Exception {
         if (args.length >= 1 && "read".equalsIgnoreCase(args[0])) {
-            throw new TranslatableException("onlyPlayers", commandLabel + " read");
+            throw new TranslatableException("onlyPlayers", "mail read");
         } else if (args.length > 1 && "clear".equalsIgnoreCase(args[0])) {
             final User mailUser = getPlayer(server, args[1], true, true);
             final int toRemove = args.length > 2 ? NumberUtil.isPositiveInt(args[2]) ? Integer.parseInt(args[2]) : -1 : -1;
@@ -226,13 +266,13 @@ public class Commandmail extends EssentialsCommand {
             final ArrayList<MailMessage> mails = mailUser.getMailMessages();
             if (mails == null || mails.isEmpty()) {
                 sender.sendTl("noMailOther", mailUser.getDisplayName());
-                throw new NoChargeException();
+                return;
             }
 
             if (toRemove > 0) {
                 if (toRemove > mails.size()) {
                     sender.sendTl("mailClearIndex", mails.size());
-                    throw new NoChargeException();
+                    return;
                 }
                 mails.remove(toRemove - 1);
                 mailUser.setMailList(mails);
@@ -312,76 +352,70 @@ public class Commandmail extends EssentialsCommand {
         }
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            final List<String> options = Lists.newArrayList("read", "clear");
-            if (user.isAuthorized("essentials.mail.send")) {
-                options.add("send");
-            }
-            if (user.isAuthorized("essentials.mail.sendtemp")) {
-                options.add("sendtemp");
-            }
-            if (user.isAuthorized("essentials.mail.sendall")) {
-                options.add("sendall");
-            }
-            if (user.isAuthorized("essentials.mail.sendtempall")) {
-                options.add("sendtempall");
-            }
-            if (user.isAuthorized("essentials.mail.clearall")){
-                options.add("clearall");
-            }
-            return options;
-        } else if (args.length == 2) {
-            if ((args[0].equalsIgnoreCase("send") && user.isAuthorized("essentials.mail.send")) || (args[0].equalsIgnoreCase("sendtemp") && user.isAuthorized("essentials.mail.sendtemp")) || ((args[0].equalsIgnoreCase("clear"))&& user.isAuthorized("essentials.mail.clear.others"))) {
-                return getPlayers(user);
-            } else if (args[0].equalsIgnoreCase("sendtempall") && user.isAuthorized("essentials.mail.sendtempall")) {
-                return COMMON_DATE_DIFFS;
-            } else if (args[0].equalsIgnoreCase("read")) {
-                final ArrayList<MailMessage> mail = user.getMailMessages();
-                final int pages = mail != null ? (mail.size() / 9 + (mail.size() % 9 > 0 ? 1 : 0)) : 0;
-                if (pages == 0) {
-                    return Lists.newArrayList("0");
-                } else {
-                    final List<String> options = new ArrayList<>();
-                    for (int i = 0; i < pages; i++) {
-                        options.add(String.valueOf(i + 1));
-                    }
-                    return options;
-                }
-            } else if (args[0].equalsIgnoreCase("clear")) {
-                final ArrayList<MailMessage> mail = user.getMailMessages();
-                // We show up to 9 mails on a page, we don't need to autocomplete more than that...
-                if (mail.size() >= 9) {
-                    return Lists.newArrayList("1", "2", "3", "4", "5", "6", "7", "8", "9");
-                } else {
-                    final List<String> options = new ArrayList<>();
-                    for (int i = 0; i < mail.size(); i++) {
-                        options.add(String.valueOf(i + 1));
-                    }
-                    return options;
-                }
-            }
-        } else if (args.length == 3 && args[0].equalsIgnoreCase("sendtemp") && user.isAuthorized("essentials.mail.sendtemp")) {
-            return COMMON_DATE_DIFFS;
-        }
-        return Collections.emptyList();
+    private User getPlayer(final Server server, final String name, final boolean canInteractVanished, final boolean allowOffline) throws Exception {
+        return ess.matchUser(server, null, name, canInteractVanished, allowOffline);
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
+    private User getPlayer(final Server server, final User source, final String[] args, final int index, final boolean allowOffline) throws Exception {
+        return ess.matchUser(server, source, args[index], source.canInteractVanished(), allowOffline);
+    }
+
+    private static String getFinalArg(final String[] args, final int start) {
+        return start >= args.length ? "" : String.join(" ", java.util.Arrays.copyOfRange(args, start, args.length));
+    }
+
+    @CustomSuggestion
+    public @interface MailSuggestions {
+    }
+
+    @MailSuggestions
+    public static CompletableFuture<Suggestions> suggestArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = org.bukkit.plugin.java.JavaPlugin.getPlugin(Essentials.class);
+        final CommandSource sender = new CommandSource(essentials, context.getSource().getSender());
+        final String[] args = context.getInput().substring(builder.getStart()).split("\\s+", -1);
         if (args.length == 1) {
-            return Lists.newArrayList("send", "sendall", "sendtemp", "sendtempall", "clearall", "clear");
+            if (sender.isPlayer()) {
+                final User user = essentials.getUser(sender.getPlayer());
+                builder.suggest("read").suggest("clear");
+                if (user.isAuthorized("essentials.mail.send")) {
+                    builder.suggest("send");
+                }
+                if (user.isAuthorized("essentials.mail.sendtemp")) {
+                    builder.suggest("sendtemp");
+                }
+                if (user.isAuthorized("essentials.mail.sendall")) {
+                    builder.suggest("sendall");
+                }
+                if (user.isAuthorized("essentials.mail.sendtempall")) {
+                    builder.suggest("sendtempall");
+                }
+                if (user.isAuthorized("essentials.mail.clearall")) {
+                    builder.suggest("clearall");
+                }
+            } else {
+                builder.suggest("send").suggest("sendall").suggest("sendtemp").suggest("sendtempall").suggest("clearall").suggest("clear");
+            }
         } else if (args.length == 2) {
             if (args[0].equalsIgnoreCase("send") || args[0].equalsIgnoreCase("sendtemp") || args[0].equalsIgnoreCase("clear")) {
-                return getPlayers(sender);
-            } else if (args[0].equalsIgnoreCase("sendtempall")) {
-                return COMMON_DATE_DIFFS;
+                final SuggestionsBuilder targetBuilder = builder.createOffset(builder.getStart() + args[0].length() + 1);
+                for (final User user : essentials.getOnlineUsers()) {
+                    if (essentials.canInteractWith(sender, user)) {
+                        targetBuilder.suggest(user.getName());
+                    }
+                }
+                return targetBuilder.buildFuture();
+            }
+            if (args[0].equalsIgnoreCase("sendtempall")) {
+                final SuggestionsBuilder dateBuilder = builder.createOffset(builder.getStart() + args[0].length() + 1);
+                COMMON_DATE_DIFFS.forEach(dateBuilder::suggest);
+                return dateBuilder.buildFuture();
             }
         } else if (args.length == 3 && args[0].equalsIgnoreCase("sendtemp")) {
-            return COMMON_DATE_DIFFS;
+            final SuggestionsBuilder dateBuilder = builder.createOffset(builder.getStart() + args[0].length() + args[1].length() + 2);
+            COMMON_DATE_DIFFS.forEach(dateBuilder::suggest);
+            return dateBuilder.buildFuture();
         }
-        return Collections.emptyList();
+        return builder.buildFuture();
     }
 
     private class ClearAll implements Runnable {

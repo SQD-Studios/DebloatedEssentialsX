@@ -1,17 +1,28 @@
 package net.essentialsx.discord.commands;
 
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.CommandSource;
-import com.earth2me.essentials.commands.EssentialsCommand;
+import net.essentialsx.discord.EssentialsDiscord;
 import net.essentialsx.discord.JDADiscordService;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.command.CommandSender;
 
-public class Commanddiscord extends EssentialsCommand {
-    public Commanddiscord() {
-        super("discord");
+@Command("discord")
+@Aliases("ediscord")
+@Permission("essentials.discord")
+public class Commanddiscord {
+    private final EssentialsDiscord plugin;
+
+    public Commanddiscord(final EssentialsDiscord plugin) {
+        this.plugin = plugin;
     }
 
-    @Override
-    protected void run(Server server, CommandSource sender, String commandLabel, String[] args) {
-        sender.sendTl("discordCommandLink", ((JDADiscordService) module).getSettings().getDiscordUrl());
+    @Executes
+    void run(final CommandSender sender) {
+        final CommandSource source = new CommandSource((Essentials) plugin.getEss(), sender);
+        source.sendTl("discordCommandLink", ((JDADiscordService) plugin.getJda()).getSettings().getDiscordUrl());
     }
 }

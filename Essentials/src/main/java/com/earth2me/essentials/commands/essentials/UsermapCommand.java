@@ -1,29 +1,57 @@
 package com.earth2me.essentials.commands.essentials;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.EssentialsUpgrade;
-import com.earth2me.essentials.commands.EssentialsTreeNode;
 import com.earth2me.essentials.userstorage.ModernUserMap;
-import com.google.common.collect.Lists;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import org.bukkit.command.CommandSender;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
+import java.util.concurrent.CompletableFuture;
 
-public class UsermapCommand extends EssentialsTreeNode {
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
 
-    public UsermapCommand() {
-        super("usermap");
+public class UsermapCommand {
+    private final Essentials ess;
+
+    public UsermapCommand(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    protected void run(final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
+    @Executes
+    public void run(final CommandSender sender) {
+        execute(sender, "");
+    }
+
+    @Executes
+    public void run(final CommandSender sender, @UsermapSuggestions @StringArg(GREEDY) final String arguments) {
+        execute(sender, arguments);
+    }
+
+    private void execute(final CommandSender commandSender, final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        final String[] args = arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+");
+        try {
+            runCommand(sender, args);
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "essentials usermap");
+        }
+    }
+
+    private void runCommand(final CommandSource sender, final String[] args) {
         if (!sender.isAuthorized("essentials.usermap")) {
             return;
         }
@@ -97,11 +125,17 @@ public class UsermapCommand extends EssentialsTreeNode {
         }
     }
 
-    @Override
-    protected List<String> tabComplete(CommandSource sender, String commandLabel, String[] args) {
+    @CustomSuggestion
+    public @interface UsermapSuggestions {
+    }
+
+    @UsermapSuggestions
+    public static CompletableFuture<Suggestions> suggestArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final String[] args = context.getInput().substring(builder.getStart()).split("\\s+", -1);
         if (args.length == 1) {
-            return Lists.newArrayList("full", "purge", "cache");
+            builder.suggest("full").suggest("purge").suggest("cache");
         }
-        return Collections.emptyList();
+        return builder.buildFuture();
     }
 }
+

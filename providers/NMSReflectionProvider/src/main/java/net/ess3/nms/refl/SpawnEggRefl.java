@@ -46,7 +46,7 @@ public class SpawnEggRefl {
     public static SpawnEggRefl fromItemStack(final ItemStack item) throws Exception {
         if (item == null)
             throw new IllegalArgumentException("Item cannot be null");
-        if (item.getType() != Material.MONSTER_EGG)
+        if (item.getType() != Material.EGG)
             throw new IllegalArgumentException("Item is not a monster egg");
 
         final Class<?> NMSItemStackClass = ReflUtil.getNMSClass("ItemStack");
@@ -61,10 +61,7 @@ public class SpawnEggRefl {
 
             final Method tagGetString = ReflUtil.getMethodCached(entityTag.getClass(), "getString", String.class);
             String idString = (String) tagGetString.invoke(entityTag, "id");
-            if (ReflUtil.getNmsVersionObject().isHigherThanOrEqualTo(ReflUtil.V1_11_R1)) {
-                idString = idString.split("minecraft:")[1];
-            }
-            //noinspection deprecation
+            idString = idString.split("minecraft:")[1];
             final EntityType type = EntityType.fromName(idString);
             if (type != null) {
                 return new SpawnEggRefl(type);
@@ -118,7 +115,7 @@ public class SpawnEggRefl {
      */
     @SuppressWarnings("deprecation")
     public ItemStack toItemStack(final int amount) throws Exception {
-        final ItemStack item = new ItemStack(Material.MONSTER_EGG, amount);
+        final ItemStack item = new ItemStack(Material.EGG, amount);
 
         final Class<?> craftItemStackClass = ReflUtil.getOBCClass("inventory.CraftItemStack");
         final Method asNMSCopyMethod = ReflUtil.getMethodCached(craftItemStackClass, "asNMSCopy", ItemStack.class);
@@ -136,10 +133,8 @@ public class SpawnEggRefl {
         final Method tagSetString = ReflUtil.getMethodCached(NBTTagCompoundClass, "setString", String.class, String.class);
 
         String idString = type.getName();
-        if (ReflUtil.getNmsVersionObject().isHigherThanOrEqualTo(ReflUtil.V1_11_R1)) {
-            // 1.11 requires domain prefix of minecraft.
-            idString = "minecraft:" + idString;
-        }
+        // 1.11 requires domain prefix of minecraft.
+        idString = "minecraft:" + idString;
         tagSetString.invoke(id, "id", idString);
 
         final Method tagSetTag = ReflUtil.getMethodCached(NBTTagCompoundClass, "set", String.class, NBTTagCompoundClass.getSuperclass());

@@ -6,7 +6,10 @@ import com.earth2me.essentials.User;
 import com.earth2me.essentials.craftbukkit.Inventories;
 import com.earth2me.essentials.utils.FormatUtil;
 import com.earth2me.essentials.utils.MaterialUtil;
+import com.earth2me.essentials.utils.RegistryUtil;
 import com.earth2me.essentials.utils.VersionUtil;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.ess3.api.IEssentials;
 import net.ess3.api.PluginKey;
 import net.ess3.provider.BannerDataProvider;
@@ -15,7 +18,9 @@ import org.bukkit.Color;
 import org.bukkit.DyeColor;
 import org.bukkit.FireworkEffect;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.Banner;
+import org.bukkit.block.banner.PatternType;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
@@ -197,9 +202,6 @@ public abstract class AbstractItemDb implements IConf, net.ess3.api.IItemDb {
         }
 
         String mat = name(is);
-        if (VersionUtil.getServerBukkitVersion().isLowerThanOrEqualTo(VersionUtil.v1_12_2_R01) && is.getData().getData() != 0) {
-            mat = mat + ":" + is.getData().getData();
-        }
         final int quantity = is.getAmount();
         final StringBuilder sb = new StringBuilder(); // Add space AFTER you add something. We can trim at end.
         sb.append(mat).append(" ").append(quantity).append(" ");
@@ -207,18 +209,19 @@ public abstract class AbstractItemDb implements IConf, net.ess3.api.IItemDb {
         // ItemMeta applies to anything.
         if (is.hasItemMeta()) {
             final ItemMeta meta = is.getItemMeta();
-            if (meta.hasDisplayName()) {
-                sb.append("name:").append(FormatUtil.unformatString(meta.getDisplayName()).replace(" ", "_")).append(" ");
+            final String displayName = getDisplayName(meta);
+            if (displayName != null) {
+                sb.append("name:").append(FormatUtil.unformatString(displayName).replace(" ", "_")).append(" ");
             }
 
-            if (meta.hasLore()) {
-                sb.append("lore:").append(serializeLines(meta.getLore())).append(" ");
+            final List<String> lore = getLore(meta);
+            if (lore != null && !lore.isEmpty()) {
+                sb.append("lore:").append(serializeLines(lore)).append(" ");
             }
 
-            if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_14_R01)) {
-                if (meta.hasCustomModelData()) {
-                    sb.append("custom-model-data:").append(meta.getCustomModelData()).append(" ");
-                }
+            final Integer customModelData = getCustomModelData(meta);
+            if (customModelData != null) {
+                sb.append("custom-model-data:").append(customModelData).append(" ");
             }
 
             if (meta.hasEnchants()) {
@@ -255,8 +258,8 @@ public abstract class AbstractItemDb implements IConf, net.ess3.api.IItemDb {
                 if (bookMeta.hasAuthor()) {
                     sb.append("author:").append(FormatUtil.unformatString(bookMeta.getAuthor()).replace(' ', '_')).append(" ");
                 }
-                if (bookMeta.hasPages()) {
-                    final List<String> pages = bookMeta.getPages();
+                final List<String> pages = getBookPages(bookMeta);
+                if (pages != null && !pages.isEmpty()) {
                     for (int i = 0; i < pages.size(); i++) {
                         sb.append("page").append(i + 1).append(":");
                         sb.append(serializeLines(Arrays.asList(pages.get(i).split("\n"))));
@@ -294,13 +297,16 @@ public abstract class AbstractItemDb implements IConf, net.ess3.api.IItemDb {
 
             for (final PotionEffect e : effects) {
                 // long but needs to be effect:speed power:2 duration:120 in that order.
-                sb.append("splash:").append(splash).append(" ").append("effect:").append(e.getType().getName().toLowerCase()).append(" ").append("power:").append(e.getAmplifier()).append(" ").append("duration:").append(e.getDuration() / 20).append(" ");
+                sb.append("splash:").append(splash).append(" ").append("effect:").append(e.getType().getKey().getKey()).append(" ").append("power:").append(e.getAmplifier()).append(" ").append("duration:").append(e.getDuration() / 20).append(" ");
             }
         } else if (MaterialUtil.isPlayerHead(is)) {
             // item stack with meta
             final SkullMeta skullMeta = (SkullMeta) is.getItemMeta();
-            if (skullMeta != null && skullMeta.hasOwner()) {
-                sb.append("player:").append(skullMeta.getOwner()).append(" ");
+            if (skullMeta != null) {
+                final String owner = getSkullOwnerName(skullMeta);
+                if (owner != null) {
+                    sb.append("player:").append(owner).append(" ");
+                }
             }
         } else if (MaterialUtil.isBanner(material)) {
             if (material.toString().contains("SHIELD")) {
@@ -313,8 +319,7 @@ public abstract class AbstractItemDb implements IConf, net.ess3.api.IItemDb {
                     sb.append("basecolor:").append(basecolor).append(" ");
                 }
                 for (final org.bukkit.block.banner.Pattern p : shieldBannerMeta.getPatterns()) {
-                    //noinspection removal
-                    final String type = p.getPattern().getIdentifier();
+                    final String type = getPatternTypeIdentifier(p.getPattern());
                     final int color = p.getColor().getColor().asRGB();
                     sb.append(type).append(",").append(color).append(" ");
                 }
@@ -332,8 +337,7 @@ public abstract class AbstractItemDb implements IConf, net.ess3.api.IItemDb {
                         sb.append("basecolor:").append(basecolor).append(" ");
                     }
                     for (final org.bukkit.block.banner.Pattern p : bannerMeta.getPatterns()) {
-                        //noinspection removal
-                        final String type = p.getPattern().getIdentifier();
+                        final String type = getPatternTypeIdentifier(p.getPattern());
                         final int color = p.getColor().getColor().asRGB();
                         sb.append(type).append(",").append(color).append(" ");
                     }
@@ -343,8 +347,8 @@ public abstract class AbstractItemDb implements IConf, net.ess3.api.IItemDb {
             final ArmorTrim armorTrim = ((ArmorMeta) is.getItemMeta()).getTrim();
 
             if (armorTrim != null) {
-                final String trimPattern = armorTrim.getPattern().getKey().getKey();
-                final String trimMaterial = armorTrim.getMaterial().getKey().getKey();
+                final String trimPattern = ((NamespacedKey) RegistryUtil.getKey("TRIM_PATTERN", armorTrim.getPattern())).getKey();
+                final String trimMaterial = ((NamespacedKey) RegistryUtil.getKey("TRIM_MATERIAL", armorTrim.getMaterial())).getKey();
 
                 sb.append("trim:").append(trimPattern).append("|").append(trimMaterial).append(" ");
             }
@@ -357,6 +361,102 @@ public abstract class AbstractItemDb implements IConf, net.ess3.api.IItemDb {
         }
 
         return sb.toString().trim().replaceAll("§", "&");
+    }
+
+    private static byte getLegacyData(final ItemStack itemStack) {
+        try {
+            final Object materialData = ItemStack.class.getMethod("getData").invoke(itemStack);
+            if (materialData == null) {
+                return 0;
+            }
+            return (Byte) materialData.getClass().getMethod("getData").invoke(materialData);
+        } catch (final ReflectiveOperationException e) {
+            throw new IllegalStateException("Failed to get legacy item data", e);
+        }
+    }
+
+    private static String getDisplayName(final ItemMeta meta) {
+        try {
+            return toLegacyString(ItemMeta.class.getMethod("displayName").invoke(meta));
+        } catch (final NoSuchMethodException e) {
+            try {
+                return (String) ItemMeta.class.getMethod("getDisplayName").invoke(meta);
+            } catch (final ReflectiveOperationException legacyException) {
+                throw new IllegalStateException("Failed to get item display name", legacyException);
+            }
+        } catch (final ReflectiveOperationException e) {
+            throw new IllegalStateException("Failed to get item display name", e);
+        }
+    }
+
+    private static List<String> getLore(final ItemMeta meta) {
+        try {
+            return toLegacyStrings(ItemMeta.class.getMethod("lore").invoke(meta));
+        } catch (final NoSuchMethodException e) {
+            try {
+                return toLegacyStrings(ItemMeta.class.getMethod("getLore").invoke(meta));
+            } catch (final ReflectiveOperationException legacyException) {
+                throw new IllegalStateException("Failed to get item lore", legacyException);
+            }
+        } catch (final ReflectiveOperationException e) {
+            throw new IllegalStateException("Failed to get item lore", e);
+        }
+    }
+
+    private static List<String> getBookPages(final BookMeta meta) {
+        try {
+            return toLegacyStrings(BookMeta.class.getMethod("pages").invoke(meta));
+        } catch (final NoSuchMethodException e) {
+            try {
+                return toLegacyStrings(BookMeta.class.getMethod("getPages").invoke(meta));
+            } catch (final ReflectiveOperationException legacyException) {
+                throw new IllegalStateException("Failed to get book pages", legacyException);
+            }
+        } catch (final ReflectiveOperationException e) {
+            throw new IllegalStateException("Failed to get book pages", e);
+        }
+    }
+
+    private static String getSkullOwnerName(final SkullMeta meta) {
+        try {
+            final Object owner = SkullMeta.class.getMethod("getOwningPlayer").invoke(meta);
+            return owner == null ? null : (String) owner.getClass().getMethod("getName").invoke(owner);
+        } catch (final NoSuchMethodException e) {
+            try {
+                return (String) SkullMeta.class.getMethod("getOwner").invoke(meta);
+            } catch (final ReflectiveOperationException legacyException) {
+                throw new IllegalStateException("Failed to get skull owner", legacyException);
+            }
+        } catch (final ReflectiveOperationException e) {
+            throw new IllegalStateException("Failed to get skull owner", e);
+        }
+    }
+
+    private static String toLegacyString(final Object line) {
+        if (line == null) {
+            return null;
+        }
+        if (line instanceof Component) {
+            return LegacyComponentSerializer.legacySection().serialize((Component) line);
+        }
+        return (String) line;
+    }
+
+    private static List<String> toLegacyStrings(final Object value) {
+        if (value == null) {
+            return null;
+        }
+        final List<String> strings = new ArrayList<>(((List<?>) value).size());
+        for (final Object line : (List<?>) value) {
+            strings.add(toLegacyString(line));
+        }
+        return strings;
+    }
+
+    @SuppressWarnings("UnstableApiUsage")
+    private static Integer getCustomModelData(final ItemMeta meta) {
+        final List<Float> floats = meta.getCustomModelDataComponent().getFloats();
+        return floats.isEmpty() ? null : floats.getFirst().intValue();
     }
 
     private void serializeEffectMeta(StringBuilder sb, FireworkEffect effect) {
@@ -385,6 +485,18 @@ public abstract class AbstractItemDb implements IConf, net.ess3.api.IItemDb {
                 first = false;
             }
             sb.append(" ");
+        }
+    }
+
+    private static String getPatternTypeIdentifier(final PatternType patternType) {
+        try {
+            try {
+                return ((NamespacedKey) PatternType.class.getMethod("getKey").invoke(patternType)).getKey();
+            } catch (final NoSuchMethodException ignored) {
+                return (String) PatternType.class.getMethod("getIdentifier").invoke(patternType);
+            }
+        } catch (final ReflectiveOperationException e) {
+            throw new IllegalStateException("Failed to get banner pattern identifier", e);
         }
     }
 

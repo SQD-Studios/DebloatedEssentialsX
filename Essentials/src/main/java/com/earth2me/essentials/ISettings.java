@@ -1,6 +1,5 @@
 package com.earth2me.essentials;
 
-import com.earth2me.essentials.commands.IEssentialsCommand;
 import com.earth2me.essentials.signs.EssentialsSign;
 import com.earth2me.essentials.textreader.IText;
 import net.essentialsx.api.v2.ChatType;
@@ -56,8 +55,6 @@ public interface ISettings extends IConf {
     boolean isChatQuestionEnabled();
 
     boolean isUsePaperChatEvent();
-
-    BigDecimal getCommandCost(IEssentialsCommand cmd);
 
     BigDecimal getCommandCost(String label);
 
@@ -120,7 +117,7 @@ public interface ISettings extends IConf {
 
     boolean isRespawnAtAnchor();
 
-    Set getMultipleHomes();
+    Set<String> getMultipleHomes();
 
     int getHomeLimit(String set);
 
@@ -147,8 +144,6 @@ public interface ISettings extends IConf {
     double getTeleportDelay();
 
     boolean hidePermissionlessHelp();
-
-    boolean isCommandDisabled(final IEssentialsCommand cmd);
 
     boolean isCommandDisabled(String label);
 

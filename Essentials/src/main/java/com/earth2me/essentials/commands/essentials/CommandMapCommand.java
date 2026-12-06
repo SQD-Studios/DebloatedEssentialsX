@@ -1,17 +1,22 @@
 package com.earth2me.essentials.commands.essentials;
 
 import com.earth2me.essentials.CommandSource;
-import com.earth2me.essentials.commands.EssentialsTreeNode;
+import com.earth2me.essentials.Essentials;
 
 import java.util.Map;
+import net.strokkur.commands.Executes;
+import org.bukkit.command.CommandSender;
 
-public class CommandMapCommand extends EssentialsTreeNode {
-    public CommandMapCommand() {
-        super("cmd", "commands");
+public class CommandMapCommand {
+    private final Essentials ess;
+
+    public CommandMapCommand(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    protected void run(CommandSource sender, String commandLabel, String[] args) throws Exception {
+    @Executes
+    public void run(final CommandSender commandSender) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
         if (ess.getAlternativeCommandsHandler().disabledCommands().size() == 0) {
             sender.sendTl("blockListEmpty");
             return;

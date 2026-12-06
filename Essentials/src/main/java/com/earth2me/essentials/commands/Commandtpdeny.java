@@ -1,101 +1,144 @@
 package com.earth2me.essentials.commands;
 
+import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.IUser;
 import com.earth2me.essentials.User;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.TranslatableException;
 import net.essentialsx.api.v2.events.TeleportRequestResponseEvent;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.paper.Executor;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.Bukkit;
-import org.bukkit.Server;
+import org.bukkit.entity.Player;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
-public class Commandtpdeny extends EssentialsCommand {
-    public Commandtpdeny() {
-        super("tpdeny");
+import static net.strokkur.commands.arguments.StringArgType.WORD;
+
+@Command("tpdeny")
+@Aliases({"etpdeny", "tpno", "etpno"})
+@Permission("essentials.tpdeny")
+public class Commandtpdeny {
+    private final Essentials essentials;
+
+    public Commandtpdeny(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        final boolean denyAll;
-        if (args.length > 0) {
-            denyAll = args[0].equals("*") || args[0].equalsIgnoreCase("all");
-        } else {
-            denyAll = false;
-        }
+    @Executes
+    void denyNext(final @Executor Player player) {
+        essentials.recordCommand("tpdeny");
+        deny(player, null);
+    }
 
-        if (!user.hasPendingTpaRequests(false, false)) {
-            throw new TranslatableException("noPendingRequest");
-        }
+    @Executes
+    void denyRequest(final @Executor Player player, @PendingRequestSuggestions @StringArg(WORD) final String requesterName) {
+        essentials.recordCommand("tpdeny");
+        deny(player, requesterName);
+    }
 
-        final IUser.TpaRequest denyRequest;
-        if (args.length > 0) {
-            if (denyAll) {
+    private void deny(final Player player, final String requesterName) {
+        final CommandSource sender = new CommandSource(essentials, player);
+        try {
+            final User user = essentials.getUser(player);
+            if (!user.hasPendingTpaRequests(false, false)) {
+                throw new TranslatableException("noPendingRequest");
+            }
+
+            if (requesterName != null && (requesterName.equals("*") || requesterName.equalsIgnoreCase("all"))) {
                 denyAllRequests(user);
                 return;
             }
-            denyRequest = user.getOutstandingTpaRequest(getPlayer(server, user, args, 0).getName(), false);
-        } else {
-            denyRequest = user.getNextTpaRequest(false, true, false);
-        }
 
-        if (denyRequest == null) {
-            throw new TranslatableException("noPendingRequest");
-        }
+            final IUser.TpaRequest request;
+            if (requesterName == null) {
+                request = user.getNextTpaRequest(false, true, false);
+            } else {
+                final User requester = getRequester(player, requesterName);
+                request = user.getOutstandingTpaRequest(requester.getName(), false);
+            }
 
-        final User player = ess.getUser(denyRequest.getRequesterUuid());
-        if (player == null || !player.getBase().isOnline()) {
-            throw new TranslatableException("noPendingRequest");
-        }
+            if (request == null) {
+                throw new TranslatableException("noPendingRequest");
+            }
+            final User requester = essentials.getUser(request.getRequesterUuid());
+            if (requester == null || !requester.getBase().isOnline()) {
+                throw new TranslatableException("noPendingRequest");
+            }
+            if (sendEvent(user, requester, request)) {
+                return;
+            }
 
-        if (sendEvent(user, player, denyRequest)) {
-            return;
+            user.sendTl("requestDenied");
+            requester.sendTl("requestDeniedFrom", user.getDisplayName());
+            user.removeTpaRequest(request.getName());
+        } catch (final Exception exception) {
+            essentials.showError(sender, exception, "tpdeny");
         }
-
-        user.sendTl("requestDenied");
-        player.sendTl("requestDeniedFrom", user.getDisplayName());
-        user.removeTpaRequest(denyRequest.getName());
     }
 
-    private void denyAllRequests(User user) {
+    private User getRequester(final Player sender, final String requesterName) throws PlayerNotFoundException {
+        final List<Player> matches = essentials.getServer().matchPlayer(requesterName);
+        for (final Player requester : matches) {
+            if (sender.canSee(requester)) {
+                return essentials.getUser(requester);
+            }
+        }
+        throw new PlayerNotFoundException();
+    }
+
+    private void denyAllRequests(final User user) {
         IUser.TpaRequest request;
         int count = 0;
         while ((request = user.getNextTpaRequest(false, true, false)) != null) {
-            final User player = ess.getUser(request.getRequesterUuid());
-
-            if (sendEvent(user, player, request)) {
+            final User requester = essentials.getUser(request.getRequesterUuid());
+            if (sendEvent(user, requester, request)) {
                 continue;
             }
-
-            if (player != null && player.getBase().isOnline()) {
-                player.sendTl("requestDeniedFrom", user.getDisplayName());
+            if (requester != null && requester.getBase().isOnline()) {
+                requester.sendTl("requestDeniedFrom", user.getDisplayName());
             }
-
             user.removeTpaRequest(request.getName());
             count++;
         }
         user.sendTl("requestDeniedAll", count);
     }
 
-    private boolean sendEvent(User user, User player, IUser.TpaRequest request) {
-        final TeleportRequestResponseEvent event = new TeleportRequestResponseEvent(user, player, request, false);
+    private boolean sendEvent(final User user, final User requester, final IUser.TpaRequest request) {
+        final TeleportRequestResponseEvent event = new TeleportRequestResponseEvent(user, requester, request, false);
         Bukkit.getPluginManager().callEvent(event);
-        final boolean cancelled = event.isCancelled();
-        if (cancelled && ess.getSettings().isDebug()) {
-            ess.getLogger().info("TPA deny cancelled by API for " + user.getName() + " (requested by " + player.getName() + ")");
+        if (event.isCancelled() && essentials.getSettings().isDebug()) {
+            essentials.getLogger().info("TPA deny cancelled by API for " + user.getName() + " (requested by " + requester.getName() + ")");
         }
         return event.isCancelled();
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(Server server, User user, String commandLabel, String[] args) {
-        if (args.length == 1) {
-            final List<String> options = new ArrayList<>(user.getPendingTpaKeys());
-            options.add("*");
-            return options;
-        } else {
-            return Collections.emptyList();
+    @CustomSuggestion
+    public @interface PendingRequestSuggestions {
+    }
+
+    @PendingRequestSuggestions
+    public static CompletableFuture<Suggestions> suggestPendingRequests(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Player player = (Player) context.getSource().getSender();
+        final Essentials essentials = (Essentials) Bukkit.getPluginManager().getPlugin("Essentials");
+        if (essentials == null) {
+            return builder.buildFuture();
         }
+        final User user = essentials.getUser(player);
+        for (final String requester : user.getPendingTpaKeys()) {
+            builder.suggest(requester);
+        }
+        builder.suggest("*");
+        return builder.buildFuture();
     }
 }

@@ -131,7 +131,7 @@ public final class SpawnMob {
         final Mob mob = Mob.fromName(parts.get(0)); // Get the first mob
         try {
             for (int i = 0; i < mobCount; i++) {
-                spawnMob(ess, server, sender, target, sloc, parts, data);
+                spawnMob(server, sender, target, sloc, parts, data);
             }
             sender.sendMessage(mobCount * parts.size() + " " + mob.name.toLowerCase(Locale.ENGLISH) + mob.suffix + " " + sender.tl("spawned"));
         } catch (final MobException e1) {
@@ -143,7 +143,7 @@ public final class SpawnMob {
         }
     }
 
-    private static void spawnMob(final IEssentials ess, final Server server, final CommandSource sender, final User target, final Location sloc, final List<String> parts, final List<String> data) throws Exception {
+    private static void spawnMob(final Server server, final CommandSource sender, final User target, final Location sloc, final List<String> parts, final List<String> data) throws Exception {
         Mob mob;
         Entity spawnedMob = null;
         Entity spawnedMount;
@@ -170,7 +170,7 @@ public final class SpawnMob {
                     changeMobData(sender, mMob.getType(), spawnedMount, data.get(next).toLowerCase(Locale.ENGLISH), target);
                 }
 
-                spawnedMob.setPassenger(spawnedMount);
+                spawnedMob.addPassenger(spawnedMount);
 
                 spawnedMob = spawnedMount;
             }
@@ -199,7 +199,7 @@ public final class SpawnMob {
         }
 
         if (spawned instanceof Zombie) {
-            ((Zombie) spawned).setBaby(false);
+            ((Zombie) spawned).setAdult();
         } else if (spawned instanceof Ageable) {
             ((Ageable) spawned).setAdult();
         }
@@ -209,7 +209,7 @@ public final class SpawnMob {
                 final EntityEquipment invent = ((LivingEntity) spawned).getEquipment();
                 if (inputData.contains("noarmor") || inputData.contains("noarmour")) {
                     invent.clear();
-                } else if (inputData.contains("netherite") && VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_16_1_R01)) {
+                } else if (inputData.contains("netherite")) {
                     invent.setBoots(new ItemStack(Material.NETHERITE_BOOTS, 1));
                     invent.setLeggings(new ItemStack(Material.NETHERITE_LEGGINGS, 1));
                     invent.setChestplate(new ItemStack(Material.NETHERITE_CHESTPLATE, 1));
@@ -265,16 +265,9 @@ public final class SpawnMob {
 
         if (type == MobCompat.ZOMBIFIED_PIGLIN) {
             final PigZombie zombie = (PigZombie) spawned;
-            setVillager(zombie, false);
-
             final EntityEquipment invent = zombie.getEquipment();
             Inventories.setItemInMainHand(invent, new ItemStack(GOLDEN_SWORD, 1));
             Inventories.setItemInMainHandDropChance(invent, 0.1f);
-        }
-
-        if (type == EntityType.ZOMBIE) {
-            final Zombie zombie = (Zombie) spawned;
-            setVillager(zombie, false);
         }
 
         if (type == EntityType.HORSE) {
@@ -282,11 +275,4 @@ public final class SpawnMob {
         }
     }
 
-    @SuppressWarnings("deprecation")
-    private static void setVillager(final Zombie zombie, final boolean villager) {
-        try {
-            zombie.setVillager(villager);
-        } catch (final Exception ignored) {
-        }
-    }
 }

@@ -1,40 +1,74 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.ChargeException;
+import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.Trade;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.craftbukkit.Inventories;
 import com.earth2me.essentials.utils.MaterialUtil;
 import com.earth2me.essentials.utils.StringUtil;
-import com.earth2me.essentials.utils.VersionUtil;
-import com.google.common.collect.Lists;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.IUser;
 import net.ess3.api.TranslatableException;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.paper.Executor;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.Material;
-import org.bukkit.Server;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 
-public class Commandrepair extends EssentialsCommand {
-    public Commandrepair() {
-        super("repair");
+import static net.strokkur.commands.arguments.StringArgType.WORD;
+
+@Command("repair")
+@Aliases({"fix", "efix", "erepair"})
+@Permission("essentials.repair")
+public class Commandrepair {
+    private final Essentials essentials;
+
+    public Commandrepair(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        if (args.length == 0 || args[0].equalsIgnoreCase("hand") || !user.isAuthorized("essentials.repair.all")) {
-            repairHand(user);
-        } else if (args[0].equalsIgnoreCase("all")) {
-            final Trade charge = new Trade("repair-all", ess);
-            charge.isAffordableFor(user);
-            repairAll(user);
-            charge.charge(user);
-        } else {
-            throw new NotEnoughArgumentsException();
+    @Executes
+    void run(final @Executor Player player) {
+        repair(player, null);
+    }
+
+    @Executes
+    void run(final @Executor Player player, @RepairSuggestions @StringArg(WORD) final String action) {
+        repair(player, action);
+    }
+
+    private void repair(final Player player, final String action) {
+        essentials.recordCommand("repair");
+        final User user = essentials.getUser(player);
+        try {
+            if (action == null || action.equalsIgnoreCase("hand") || !user.isAuthorized("essentials.repair.all")) {
+                repairHand(user);
+            } else if (action.equalsIgnoreCase("all")) {
+                final Trade charge = new Trade("repair-all", essentials);
+                charge.isAffordableFor(user);
+                repairAll(user);
+                charge.charge(user);
+            } else {
+                throw new NotEnoughArgumentsException();
+            }
+        } catch (final Exception exception) {
+            essentials.showError(new CommandSource(essentials, player), exception, "repair");
         }
     }
 
@@ -44,7 +78,7 @@ public class Commandrepair extends EssentialsCommand {
             throw new TranslatableException("repairInvalidType");
         }
 
-        if (!item.getEnchantments().isEmpty() && !ess.getSettings().getRepairEnchanted() && !user.isAuthorized("essentials.repair.enchanted")) {
+        if (!item.getEnchantments().isEmpty() && !essentials.getSettings().getRepairEnchanted() && !user.isAuthorized("essentials.repair.enchanted")) {
             throw new TranslatableException("repairEnchanted");
         }
 
@@ -104,7 +138,7 @@ public class Commandrepair extends EssentialsCommand {
                 user.sendMessage(ex.getMessage());
                 continue;
             }
-            if (!item.getEnchantments().isEmpty() && !ess.getSettings().getRepairEnchanted() && !user.isAuthorized("essentials.repair.enchanted")) {
+            if (!item.getEnchantments().isEmpty() && !essentials.getSettings().getRepairEnchanted() && !user.isAuthorized("essentials.repair.enchanted")) {
                 continue;
             }
 
@@ -124,24 +158,20 @@ public class Commandrepair extends EssentialsCommand {
 
     private Trade getCharge(final Material material) {
         final String itemName = material.toString().toLowerCase(Locale.ENGLISH);
-        if (VersionUtil.PRE_FLATTENING) {
-            final int itemId = material.getId();
-            return new Trade("repair-" + itemName.replace('_', '-'), new Trade("repair-" + itemId, new Trade("repair-item", ess), ess), ess);
-        } else {
-            return new Trade("repair-" + itemName.replace('_', '-'), new Trade("repair-item", ess), ess);
-        }
+        return new Trade("repair-" + itemName.replace('_', '-'), new Trade("repair-item", essentials), essentials);
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            final List<String> options = Lists.newArrayList("hand");
-            if (user.isAuthorized("essentials.repair.all")) {
-                options.add("all");
-            }
-            return options;
-        } else {
-            return Collections.emptyList();
+    @CustomSuggestion
+    public @interface RepairSuggestions {
+    }
+
+    @RepairSuggestions
+    public static CompletableFuture<Suggestions> suggestRepairOptions(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final CommandSender sender = context.getSource().getSender();
+        builder.suggest("hand");
+        if (sender.hasPermission("essentials.repair.all")) {
+            builder.suggest("all");
         }
+        return builder.buildFuture();
     }
 }

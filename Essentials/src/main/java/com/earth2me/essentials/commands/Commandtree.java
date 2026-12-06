@@ -1,64 +1,81 @@
 package com.earth2me.essentials.commands;
 
+import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.utils.LocationUtil;
-import com.google.common.collect.Lists;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.paper.Executor;
+import net.strokkur.commands.permission.Permission;
 import net.ess3.api.TranslatableException;
 import org.bukkit.Location;
-import org.bukkit.Server;
 import org.bukkit.TreeType;
+import org.bukkit.entity.Player;
 
-import java.util.Collections;
-import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 
-public class Commandtree extends EssentialsCommand {
-    public Commandtree() {
-        super("tree");
+import static net.strokkur.commands.arguments.StringArgType.WORD;
+
+@Command("tree")
+@Aliases("etree")
+@Permission("essentials.tree")
+public class Commandtree {
+    private final Essentials essentials;
+
+    public Commandtree(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        TreeType tree = null;
-        if (args.length < 1) {
-            throw new NotEnoughArgumentsException();
-        } else {
-            for (final TreeType type : TreeType.values()) {
-                if (type.name().replace("_", "").equalsIgnoreCase(args[0])) {
-                    tree = type;
+    @Executes
+    void run(final @Executor Player player, @TreeSuggestions @StringArg(WORD) final String type) {
+        essentials.recordCommand("tree");
+        final User user = essentials.getUser(player);
+        try {
+            TreeType tree = null;
+            for (final TreeType treeType : TreeType.values()) {
+                if (treeType.name().replace("_", "").equalsIgnoreCase(type)) {
+                    tree = treeType;
                     break;
                 }
             }
-            if (args[0].equalsIgnoreCase("jungle")) {
+            if (type.equalsIgnoreCase("jungle")) {
                 tree = TreeType.SMALL_JUNGLE;
             }
             if (tree == null) {
                 throw new NotEnoughArgumentsException();
             }
-        }
 
-        final Location loc = LocationUtil.getTarget(user.getBase(), ess.getSettings().getMaxTreeCommandRange()).add(0, 1, 0);
-        if (loc.getBlock().getType().isSolid()) {
-            throw new TranslatableException("treeFailure");
-        }
+            final Location location = LocationUtil.getTarget(user.getBase(), essentials.getSettings().getMaxTreeCommandRange()).add(0, 1, 0);
+            if (location.getBlock().getType().isSolid()) {
+                throw new TranslatableException("treeFailure");
+            }
 
-        if (user.getWorld().generateTree(loc, tree)) {
-            user.sendTl("treeSpawned");
-            return;
+            if (user.getWorld().generateTree(location, tree)) {
+                user.sendTl("treeSpawned");
+            } else {
+                user.sendTl("treeFailure");
+            }
+        } catch (final Exception exception) {
+            essentials.showError(new CommandSource(essentials, player), exception, "tree");
         }
-        user.sendTl("treeFailure");
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            final List<String> options = Lists.newArrayList();
-            for (final TreeType type : TreeType.values()) {
-                options.add(type.name().toLowerCase(Locale.ENGLISH).replace("_", ""));
-            }
-            return options;
-        } else {
-            return Collections.emptyList();
+    @CustomSuggestion
+    public @interface TreeSuggestions {
+    }
+
+    @TreeSuggestions
+    public static CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestTreeTypes(
+            final com.mojang.brigadier.context.CommandContext<io.papermc.paper.command.brigadier.CommandSourceStack> context,
+            final com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        for (final TreeType treeType : TreeType.values()) {
+            builder.suggest(treeType.name().toLowerCase(Locale.ENGLISH).replace("_", ""));
         }
+        return builder.buildFuture();
     }
 }

@@ -1,14 +1,24 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.Mob;
-import com.earth2me.essentials.User;
-import com.google.common.collect.Lists;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.TranslatableException;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.Chunk;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Server;
 import org.bukkit.World;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Ambient;
 import org.bukkit.entity.Animals;
 import org.bukkit.entity.Boat;
@@ -33,47 +43,66 @@ import org.bukkit.entity.Tameable;
 import org.bukkit.entity.WaterMob;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
 
 // This could be rewritten in a simpler form if we made a mapping of all Entity names to their types (which would also provide possible mod support)
 
-public class Commandremove extends EssentialsCommand {
-    public Commandremove() {
-        super("remove");
+@Command("remove")
+@Aliases({"eremove", "butcher", "ebutcher", "killall", "ekillall", "mobkill", "emobkill"})
+@Permission("essentials.remove")
+public class Commandremove {
+    private final Essentials ess;
+
+    public Commandremove(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    protected void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        World world = user.getWorld();
-        int radius = 0;
-        if (args.length < 1) {
-            throw new NotEnoughArgumentsException();
-        }
-        if (args.length >= 2) {
-            try {
-                radius = Integer.parseInt(args[1]);
-            } catch (final NumberFormatException e) {
+    @Executes
+    void run(final CommandSender commandSender) {
+        execute(commandSender, "");
+    }
+
+    @Executes
+    void run(final CommandSender commandSender, @RemoveSuggestions @StringArg(GREEDY) final String arguments) {
+        execute(commandSender, arguments);
+    }
+
+    private void execute(final CommandSender commandSender, final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        try {
+            final Server server = ess.getServer();
+            final String[] args = arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+");
+            World world = sender.isPlayer() ? sender.getPlayer().getWorld() : null;
+            int radius = 0;
+            if (args.length < 1) {
+                throw new NotEnoughArgumentsException();
+            }
+            if (sender.isPlayer()) {
+                if (args.length >= 2) {
+                    try {
+                        radius = Integer.parseInt(args[1]);
+                    } catch (final NumberFormatException exception) {
+                        world = ess.getWorld(args[1]);
+                    }
+                }
+                if (args.length >= 3) {
+                    radius = 0;
+                    world = ess.getWorld(args[2]);
+                }
+            } else {
+                if (args.length < 2) {
+                    throw new NotEnoughArgumentsException();
+                }
                 world = ess.getWorld(args[1]);
             }
+            parseCommand(server, sender, args, world, radius);
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "remove");
         }
-        if (args.length >= 3) {
-            // This is to prevent breaking the old syntax
-            radius = 0;
-            world = ess.getWorld(args[2]);
-        }
-        parseCommand(server, user.getSource(), args, world, radius);
-
-    }
-
-    @Override
-    protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 2) {
-            throw new NotEnoughArgumentsException();
-        }
-        final World world = ess.getWorld(args[1]);
-        parseCommand(server, sender, args, world, 0);
     }
 
     private void parseCommand(final Server server, final CommandSource sender, final String[] args, final World world, final int radius) throws Exception {
@@ -263,23 +292,24 @@ public class Commandremove extends EssentialsCommand {
         sender.sendTl("removed", removed);
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
+    @CustomSuggestion
+    public @interface RemoveSuggestions {
+    }
+
+    @RemoveSuggestions
+    public static CompletableFuture<Suggestions> suggestArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = org.bukkit.plugin.java.JavaPlugin.getPlugin(Essentials.class);
+        final String[] args = context.getInput().substring(builder.getStart()).split("\\s+", -1);
         if (args.length == 1) {
-            final List<String> options = Lists.newArrayList();
             for (final ToRemove toRemove : ToRemove.values()) {
-                options.add(toRemove.name().toLowerCase(Locale.ENGLISH));
+                builder.suggest(toRemove.name().toLowerCase(Locale.ENGLISH));
             }
-            return options;
         } else if (args.length == 2) {
-            final List<String> worlds = Lists.newArrayList();
-            for (final World world : server.getWorlds()) {
-                worlds.add(world.getName());
+            for (final World world : essentials.getServer().getWorlds()) {
+                builder.suggest(world.getName());
             }
-            return worlds;
-        } else {
-            return Collections.emptyList();
         }
+        return builder.buildFuture();
     }
 
     private enum ToRemove {

@@ -1,19 +1,30 @@
 package com.earth2me.essentials.commands.essentials;
 
 import com.earth2me.essentials.CommandSource;
-import com.earth2me.essentials.commands.EssentialsTreeNode;
+import com.earth2me.essentials.Essentials;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import org.bukkit.command.CommandSender;
 
-public class DebugCommand extends EssentialsTreeNode {
-    public DebugCommand() {
-        super("debug", "verbose");
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+public class DebugCommand {
+    private final Essentials ess;
+
+    public DebugCommand(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    protected void run(CommandSource sender, String commandLabel, String[] args) throws Exception {
+    @Executes
+    public void run(final CommandSender commandSender) {
+        run(commandSender, "");
+    }
+
+    @Executes
+    public void run(final CommandSender commandSender, @StringArg(GREEDY) final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        final String[] args = arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+");
         final boolean newDebugState;
 
         if (args.length > 0) {
@@ -32,11 +43,4 @@ public class DebugCommand extends EssentialsTreeNode {
         sender.sendMessage("Essentials " + ess.getDescription().getVersion() + " debug mode " + (ess.getSettings().isDebug() ? "enabled" : "disabled"));
     }
 
-    @Override
-    protected List<String> tabComplete(CommandSource sender, String commandLabel, String[] args) {
-        if (args.length == 1) {
-            return Arrays.asList("on", "off");
-        }
-        return Collections.emptyList();
-    }
 }

@@ -1,145 +1,199 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.adventure.AdventureUtil;
-import com.google.common.collect.Lists;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.Server;
 import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
-import java.util.Collections;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
-import java.util.PriorityQueue;
-import java.util.Queue;
+import java.util.concurrent.CompletableFuture;
 
-public class Commandnear extends EssentialsCommand {
-    public Commandnear() {
-        super("near");
+import static net.strokkur.commands.arguments.StringArgType.WORD;
+
+@Command("near")
+@Aliases({"enear", "nearby", "enearby"})
+@Permission("essentials.near")
+public class Commandnear {
+    private final Essentials essentials;
+
+    public Commandnear(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    protected void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        long maxRadius = ess.getSettings().getNearRadius();
+    @Executes
+    void near(final CommandSender executor) {
+        execute(executor, null, null);
+    }
 
+    @Executes
+    void near(final CommandSender executor, @TargetSuggestions @StringArg(WORD) final String targetOrRadius) {
+        execute(executor, targetOrRadius, null);
+    }
+
+    @Executes
+    void near(final CommandSender executor, @TargetSuggestions @StringArg(WORD) final String targetOrRadius, @RadiusSuggestions @StringArg(WORD) final String radius) {
+        execute(executor, targetOrRadius, radius);
+    }
+
+    private void execute(final CommandSender executor, final String firstArgument, final String secondArgument) {
+        essentials.recordCommand("near");
+        final CommandSource source = new CommandSource(essentials, executor);
+
+        try {
+            if (executor instanceof Player player) {
+                executeForPlayer(source, essentials.getUser(player), firstArgument, secondArgument);
+            } else {
+                executeForConsole(source, firstArgument, secondArgument);
+            }
+        } catch (final Exception exception) {
+            essentials.showError(source, exception, "near");
+        }
+    }
+
+    private void executeForPlayer(final CommandSource source, final User sourceUser, final String firstArgument, final String secondArgument) {
+        long maxRadius = essentials.getSettings().getNearRadius();
         if (maxRadius == 0) {
             maxRadius = 200;
         }
 
         long radius = maxRadius;
-
-        User otherUser = null;
-
-        if (args.length > 0) {
+        User targetUser = null;
+        if (firstArgument != null) {
             try {
-                radius = Long.parseLong(args[0]);
-            } catch (final NumberFormatException e) {
+                radius = Long.parseLong(firstArgument);
+            } catch (final NumberFormatException exception) {
                 try {
-                    otherUser = getPlayer(server, user, args, 0);
+                    targetUser = essentials.matchUser(essentials.getServer(), sourceUser, firstArgument, sourceUser.canInteractVanished(), false);
                 } catch (final Exception ignored) {
                 }
             }
-            if (args.length > 1 && otherUser != null) {
+            if (secondArgument != null && targetUser != null) {
                 try {
-                    radius = Long.parseLong(args[1]);
+                    radius = Long.parseLong(secondArgument);
                 } catch (final NumberFormatException ignored) {
                 }
             }
         }
 
         radius = Math.abs(radius);
-
-        if (radius > maxRadius && !user.isAuthorized("essentials.near.maxexempt")) {
-            user.sendTl("radiusTooBig", maxRadius);
+        if (radius > maxRadius && !sourceUser.isAuthorized("essentials.near.maxexempt")) {
+            sourceUser.sendTl("radiusTooBig", maxRadius);
             radius = maxRadius;
         }
 
-        if (otherUser == null || !user.isAuthorized("essentials.near.others")) {
-            otherUser = user;
+        if (targetUser == null || !sourceUser.isAuthorized("essentials.near.others")) {
+            targetUser = sourceUser;
         }
-        user.sendTl("nearbyPlayers", AdventureUtil.parsed(getLocal(user.getSource(), otherUser, radius)));
+        sourceUser.sendTl("nearbyPlayers", AdventureUtil.parsed(getLocal(source, sourceUser, targetUser, radius)));
     }
 
-    @Override
-    protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length == 0) {
+    private void executeForConsole(final CommandSource source, final String targetName, final String radiusArgument) throws Exception {
+        if (targetName == null) {
             throw new NotEnoughArgumentsException();
         }
-        final User otherUser = getPlayer(server, args, 0, true, false);
+
+        final User targetUser = essentials.matchUser(essentials.getServer(), null, targetName, true, false);
         long radius = 200;
-        if (args.length > 1) {
+        if (radiusArgument != null) {
             try {
-                radius = Long.parseLong(args[1]);
+                radius = Long.parseLong(radiusArgument);
             } catch (final NumberFormatException ignored) {
             }
         }
-        sender.sendTl("nearbyPlayers", AdventureUtil.parsed(getLocal(sender, otherUser, radius)));
+        source.sendTl("nearbyPlayers", AdventureUtil.parsed(getLocal(source, null, targetUser, radius)));
     }
 
-    private String getLocal(final CommandSource source, final User user, final long radius) {
-        final Location loc = user.getLocation();
-        final World world = loc.getWorld();
-        final StringBuilder output = new StringBuilder();
-        final long radiusSquared = radius * radius;
-        final boolean showHidden = user.canInteractVanished();
+    private String getLocal(final CommandSource source, final User sourceUser, final User targetUser, final long radius) {
+        final Location location = targetUser.getLocation();
+        final World world = location.getWorld();
+        final Player viewer = source.getPlayer();
+        final boolean showHidden = sourceUser != null && sourceUser.canInteractVanished();
+        final double radiusSquared = (double) radius * radius;
+        final List<User> nearbyPlayers = new ArrayList<>();
 
-        final Queue<User> nearbyPlayers = new PriorityQueue<>((o1, o2) -> (int) (o1.getLocation().distanceSquared(loc) - o2.getLocation().distanceSquared(loc)));
-
-        for (final User player : ess.getOnlineUsers()) {
-            if (!player.equals(user) && !player.isAuthorized("essentials.near.exclude") && (!player.isHidden(user.getBase()) || showHidden || !player.isHiddenFrom(user.getBase()))) {
-                final Location playerLoc = player.getLocation();
-                if (playerLoc.getWorld() != world) {
-                    continue;
-                }
-
-                final long delta = (long) playerLoc.distanceSquared(loc);
-                if (delta < radiusSquared) {
-                    nearbyPlayers.offer(player);
-                }
-            }
-        }
-
-        while (!nearbyPlayers.isEmpty()) {
-            if (output.length() > 0) {
-                output.append(", ");
-            }
-            final User nearbyPlayer = nearbyPlayers.poll();
-            if (nearbyPlayer == null) {
+        for (final User player : essentials.getOnlineUsers()) {
+            if (player.equals(targetUser) || player.isAuthorized("essentials.near.exclude")) {
                 continue;
             }
-            output.append(user.playerTl("nearbyPlayersList", nearbyPlayer.getDisplayName(), (long)nearbyPlayer.getLocation().distance(loc)));
+            if (viewer != null && player.isHidden(viewer) && !showHidden && player.isHiddenFrom(viewer)) {
+                continue;
+            }
+
+            final Location playerLocation = player.getLocation();
+            if (playerLocation.getWorld() != world || playerLocation.distanceSquared(location) >= radiusSquared) {
+                continue;
+            }
+            nearbyPlayers.add(player);
         }
 
-        return output.length() > 1 ? output.toString() : source.tl("none");
+        nearbyPlayers.sort(Comparator.comparingDouble(player -> player.getLocation().distanceSquared(location)));
+        final StringBuilder output = new StringBuilder();
+        for (final User nearbyPlayer : nearbyPlayers) {
+            if (!output.isEmpty()) {
+                output.append(", ");
+            }
+            output.append(targetUser.playerTl("nearbyPlayersList", nearbyPlayer.getDisplayName(), (long) nearbyPlayer.getLocation().distance(location)));
+        }
+
+        return output.isEmpty() ? source.tl("none") : output.toString();
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
-        if (user.isAuthorized("essentials.near.others")) {
-            if (args.length == 1) {
-                return getPlayers(user);
-            } else if (args.length == 2) {
-                return Lists.newArrayList(Integer.toString(ess.getSettings().getNearRadius()));
-            } else {
-                return Collections.emptyList();
-            }
-        } else {
-            if (args.length == 1) {
-                return Lists.newArrayList(Integer.toString(ess.getSettings().getNearRadius()));
-            } else {
-                return Collections.emptyList();
-            }
-        }
+    @CustomSuggestion
+    public @interface TargetSuggestions {
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            return getPlayers(sender);
-        } else if (args.length == 2) {
-            return Lists.newArrayList(Integer.toString(ess.getSettings().getNearRadius()));
-        } else {
-            return Collections.emptyList();
+    @TargetSuggestions
+    public static CompletableFuture<Suggestions> suggestTargets(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = (Essentials) Bukkit.getPluginManager().getPlugin("Essentials");
+        final CommandSender sender = context.getSource().getSender();
+        if (essentials == null) {
+            return builder.buildFuture();
         }
+
+        if (sender instanceof Player player && !essentials.getUser(player).isAuthorized("essentials.near.others")) {
+            builder.suggest(Integer.toString(essentials.getSettings().getNearRadius()));
+            return builder.buildFuture();
+        }
+
+        for (final Player player : Bukkit.getOnlinePlayers()) {
+            if (!(sender instanceof Player sourcePlayer) || sourcePlayer.canSee(player) || essentials.getUser(sourcePlayer).canInteractVanished()) {
+                builder.suggest(player.getName());
+            }
+        }
+        return builder.buildFuture();
+    }
+
+    @CustomSuggestion
+    public @interface RadiusSuggestions {
+    }
+
+    @RadiusSuggestions
+    public static CompletableFuture<Suggestions> suggestRadius(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = (Essentials) Bukkit.getPluginManager().getPlugin("Essentials");
+        if (essentials == null) {
+            return builder.buildFuture();
+        }
+        final CommandSender sender = context.getSource().getSender();
+        if (!(sender instanceof Player player) || essentials.getUser(player).isAuthorized("essentials.near.others")) {
+            builder.suggest(Integer.toString(essentials.getSettings().getNearRadius()));
+        }
+        return builder.buildFuture();
     }
 }

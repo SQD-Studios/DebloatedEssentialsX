@@ -5,7 +5,6 @@ import com.earth2me.essentials.OfflinePlayerStub;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.textreader.IText;
 import com.earth2me.essentials.textreader.KeywordReplacer;
-import com.earth2me.essentials.utils.VersionUtil;
 import net.ess3.api.IEssentials;
 import net.essentialsx.api.v2.events.AsyncUserDataLoadEvent;
 import org.bukkit.Location;
@@ -46,14 +45,9 @@ class EssentialsSpawnPlayerListener implements Listener {
 
             Location respawnLocation = null;
             if (ess.getSettings().isRespawnAtBed() &&
-                    (!VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_16_1_R01) ||
-                    (!event.isAnchorSpawn() || ess.getSettings().isRespawnAtAnchor()))) {
+                    ((!event.isAnchorSpawn() || ess.getSettings().isRespawnAtAnchor()))) {
                 // cannot nuke this sync load due to the event being sync so it would hand either way
-                if(VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_20_4_R01)) {
-                    respawnLocation = user.getBase().getRespawnLocation();
-                } else { // For versions prior to 1.20.4.
-                    respawnLocation = user.getBase().getBedSpawnLocation();
-                }
+                respawnLocation = user.getBase().getRespawnLocation();
             }
 
             if (respawnLocation != null) {

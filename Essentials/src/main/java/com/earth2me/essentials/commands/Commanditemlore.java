@@ -1,110 +1,134 @@
 package com.earth2me.essentials.commands;
 
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.craftbukkit.Inventories;
 import com.earth2me.essentials.utils.FormatUtil;
 import com.earth2me.essentials.utils.MaterialUtil;
 import com.earth2me.essentials.utils.NumberUtil;
-import com.google.common.collect.Lists;
 import net.ess3.api.TranslatableException;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.paper.Executor;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 
-public class Commanditemlore extends EssentialsCommand {
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
 
-    public Commanditemlore() {
-        super("itemlore");
+@Command("itemlore")
+@Aliases({"lore", "elore", "ilore", "eilore", "eitemlore"})
+@Permission("essentials.itemlore")
+public class Commanditemlore {
+    private final Essentials essentials;
+
+    public Commanditemlore(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    protected void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        final ItemStack item = Inventories.getItemInHand(user.getBase());
-        if (item == null || MaterialUtil.isAir(item.getType())) {
-            throw new TranslatableException("itemloreInvalidItem");
-        }
-
-        if (args.length == 0) {
-            throw new NotEnoughArgumentsException();
-        }
-
-        final ItemMeta im = item.getItemMeta();
-        final int loreSize = im.hasLore() ? im.getLore().size() : 0;
-        if (args[0].equalsIgnoreCase("add") && args.length > 1) {
-            if (loreSize >= ess.getSettings().getMaxItemLore() && !user.isAuthorized("essentials.itemlore.bypass")) {
-                throw new TranslatableException("itemloreMaxLore");
+    @Executes
+    void edit(final @Executor Player player, @ItemLoreSuggestions @StringArg(GREEDY) final String input) {
+        essentials.recordCommand("itemlore");
+        final User user = essentials.getUser(player);
+        try {
+            final String stripped = input.trim();
+            final int separator = stripped.indexOf(' ');
+            final String action = (separator < 0 ? stripped : stripped.substring(0, separator)).toLowerCase(Locale.ENGLISH);
+            final String arguments = separator < 0 ? "" : stripped.substring(separator + 1).trim();
+            final ItemStack item = Inventories.getItemInHand(player);
+            if (item == null || MaterialUtil.isAir(item.getType())) {
+                throw new TranslatableException("itemloreInvalidItem");
             }
+            final ItemMeta itemMeta = item.getItemMeta();
+            final int loreSize = itemMeta.hasLore() ? itemMeta.getLore().size() : 0;
 
-            final String line = FormatUtil.formatString(user, "essentials.itemlore", getFinalArg(args, 1)).trim();
-            final List<String> lore = im.hasLore() ? im.getLore() : new ArrayList<>();
-            lore.add(line);
-            im.setLore(lore);
-            item.setItemMeta(im);
-            user.sendTl("itemloreSuccess", line);
-        } else if (args[0].equalsIgnoreCase("clear")) {
-            im.setLore(new ArrayList<>());
-            item.setItemMeta(im);
-            user.sendTl("itemloreClear");
-        } else if (args[0].equalsIgnoreCase("set") && args.length > 2 && NumberUtil.isInt(args[1])) {
-            if (!im.hasLore()) {
-                throw new TranslatableException("itemloreNoLore");
+            if (action.equals("add") && !arguments.isEmpty()) {
+                if (loreSize >= essentials.getSettings().getMaxItemLore() && !user.isAuthorized("essentials.itemlore.bypass")) {
+                    throw new TranslatableException("itemloreMaxLore");
+                }
+                final String line = FormatUtil.formatString(user, "essentials.itemlore", arguments).trim();
+                final List<String> lore = itemMeta.hasLore() ? itemMeta.getLore() : new ArrayList<>();
+                lore.add(line);
+                itemMeta.setLore(lore);
+                item.setItemMeta(itemMeta);
+                user.sendTl("itemloreSuccess", line);
+            } else if (action.equals("clear")) {
+                itemMeta.setLore(new ArrayList<>());
+                item.setItemMeta(itemMeta);
+                user.sendTl("itemloreClear");
+            } else if (action.equals("set")) {
+                final int lineSeparator = arguments.indexOf(' ');
+                if (lineSeparator < 0) {
+                    throw new NotEnoughArgumentsException();
+                }
+                final String lineText = arguments.substring(0, lineSeparator);
+                final String newLineText = arguments.substring(lineSeparator + 1).trim();
+                if (!NumberUtil.isInt(lineText) || newLineText.isEmpty()) {
+                    throw new NotEnoughArgumentsException();
+                }
+                if (!itemMeta.hasLore()) {
+                    throw new TranslatableException("itemloreNoLore");
+                }
+                final int line = Integer.parseInt(lineText);
+                final String newLine = FormatUtil.formatString(user, "essentials.itemlore", newLineText).trim();
+                final List<String> lore = itemMeta.getLore();
+                try {
+                    lore.set(line - 1, newLine);
+                } catch (final Exception exception) {
+                    throw new TranslatableException(exception, "itemloreNoLine", line);
+                }
+                itemMeta.setLore(lore);
+                item.setItemMeta(itemMeta);
+                user.sendTl("itemloreSuccessLore", line, newLine);
+            } else {
+                throw new NotEnoughArgumentsException();
             }
-
-            final int line = Integer.parseInt(args[1]);
-            final String newLine = FormatUtil.formatString(user, "essentials.itemlore", getFinalArg(args, 2)).trim();
-            final List<String> lore = im.getLore();
-            try {
-                lore.set(line - 1, newLine);
-            } catch (final Exception e) {
-                throw new TranslatableException(e, "itemloreNoLine", line);
-            }
-            im.setLore(lore);
-            item.setItemMeta(im);
-            user.sendTl("itemloreSuccessLore", line, newLine);
-        } else {
-            throw new NotEnoughArgumentsException();
+        } catch (final Exception exception) {
+            essentials.showError(user.getSource(), exception, "itemlore");
         }
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            return Lists.newArrayList("add", "set", "clear");
-        } else if (args.length == 2) {
-            switch (args[0].toLowerCase(Locale.ENGLISH)) {
-                case "set": {
-                    final ItemStack item = Inventories.getItemInHand(user.getBase());
+    @CustomSuggestion
+    public @interface ItemLoreSuggestions {
+    }
+
+    @ItemLoreSuggestions
+    public static CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestItemLore(
+            final com.mojang.brigadier.context.CommandContext<io.papermc.paper.command.brigadier.CommandSourceStack> context,
+            final com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        final String remaining = builder.getRemaining().toLowerCase(Locale.ENGLISH);
+        if (remaining.isEmpty() || !remaining.contains(" ")) {
+            builder.suggest("add");
+            builder.suggest("set");
+            builder.suggest("clear");
+        } else if (remaining.startsWith("set ")) {
+            final String linePrefix = remaining.substring(4).split(" ", 2)[0];
+            for (final Plugin plugin : Bukkit.getPluginManager().getPlugins()) {
+                if (plugin instanceof Essentials essentials && context.getSource().getSender() instanceof Player player) {
+                    final ItemStack item = Inventories.getItemInHand(player);
                     if (item != null && !MaterialUtil.isAir(item.getType()) && item.hasItemMeta() && item.getItemMeta().hasLore()) {
-                        final List<String> lineNumbers = new ArrayList<>();
-                        for (int i = 1; i <= item.getItemMeta().getLore().size(); i++) {
-                            lineNumbers.add(String.valueOf(i));
+                        for (int line = 1; line <= item.getItemMeta().getLore().size(); line++) {
+                            final String suggestion = "set " + line;
+                            if (suggestion.startsWith("set " + linePrefix)) {
+                                builder.suggest(suggestion);
+                            }
                         }
-                        return lineNumbers;
                     }
-                    return Collections.emptyList();
-                }
-                case "clear":
-                case "add":
-                default: {
-                    return Collections.emptyList();
+                    break;
                 }
             }
-        } else if (args.length == 3) {
-            if (args[0].equalsIgnoreCase("set") && NumberUtil.isInt(args[1])) {
-                final int i = Integer.parseInt(args[1]);
-                final ItemStack item = Inventories.getItemInHand(user.getBase());
-                if (item != null && !MaterialUtil.isAir(item.getType()) && item.hasItemMeta() && item.getItemMeta().hasLore() && item.getItemMeta().getLore().size() >= i) {
-                    return Lists.newArrayList(FormatUtil.unformatString(user, "essentials.itemlore", item.getItemMeta().getLore().get(i - 1)));
-                }
-            }
-            return Collections.emptyList();
-        } else {
-            return Collections.emptyList();
         }
+        return builder.buildFuture();
     }
 }

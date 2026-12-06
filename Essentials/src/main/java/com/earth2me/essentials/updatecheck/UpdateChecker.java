@@ -17,16 +17,15 @@ import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public final class UpdateChecker {
-    private static final String REPO = "EssentialsX/Essentials";
+    private static final String REPO = "SQD-Studios/DebloatedEssentialsX";
     private static final String BRANCH = "2.x";
 
     private static final String LATEST_RELEASE_URL = "https://api.github.com/repos/" + REPO + "/releases/latest";
     private static final String LATEST_RELEASE_PROXY_URL = "https://webapi.essentialsx.net/api/v1/github/essx-v2/releases/latest";
     // 0 = base for comparison, 1 = head for comparison - *not* the same as what this class calls them
-    private static final String DISTANCE_URL = "https://api.github.com/repos/EssentialsX/Essentials/compare/{0}...{1}";
+    private static final String DISTANCE_URL = "https://api.github.com/repos/SQD-Studios/DebloatedEssentialsX/compare/{0}...{1}";
     private static final String DISTANCE_PROXY_URL = "https://webapi.essentialsx.net/api/v1/github/essx-v2/compare/{0}/{1}";
 
     private final Essentials ess;
@@ -48,13 +47,13 @@ public final class UpdateChecker {
 
         final InputStream inputStream = UpdateChecker.class.getClassLoader().getResourceAsStream("release");
         if (inputStream != null) {
-            final List<String> versionStr = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8)).lines().collect(Collectors.toList());
+            final List<String> versionStr = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8)).lines().toList();
             if (versionStr.size() == 2) {
                 if (versionStr.get(0).matches("\\d+\\.\\d+\\.\\d+-(?:dev|rc|beta|alpha)\\+\\d+-[0-9a-f]{7,40}")) {
-                    identifier = versionStr.get(0).split("-")[2];
+                    identifier = versionStr.getFirst().split("-")[2];
                     dev = true;
                 } else {
-                    identifier = versionStr.get(0);
+                    identifier = versionStr.getFirst();
                 }
                 branch = versionStr.get(1);
             }
@@ -164,23 +163,13 @@ public final class UpdateChecker {
     private RemoteVersion tryProcessDistance(final HttpURLConnection connection) throws IOException {
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
             final JsonObject obj = new Gson().fromJson(reader, JsonObject.class);
-            switch (obj.get("status").getAsString()) {
-                case "identical": {
-                    return new RemoteVersion(BranchStatus.IDENTICAL, 0);
-                }
-                case "ahead": {
-                    return new RemoteVersion(BranchStatus.AHEAD, 0);
-                }
-                case "behind": {
-                    return new RemoteVersion(BranchStatus.BEHIND, obj.get("behind_by").getAsInt());
-                }
-                case "diverged": {
-                    return new RemoteVersion(BranchStatus.DIVERGED, obj.get("behind_by").getAsInt());
-                }
-                default: {
-                    return new RemoteVersion(BranchStatus.UNKNOWN);
-                }
-            }
+            return switch (obj.get("status").getAsString()) {
+                case "identical" -> new RemoteVersion(BranchStatus.IDENTICAL, 0);
+                case "ahead" -> new RemoteVersion(BranchStatus.AHEAD, 0);
+                case "behind" -> new RemoteVersion(BranchStatus.BEHIND, obj.get("behind_by").getAsInt());
+                case "diverged" -> new RemoteVersion(BranchStatus.DIVERGED, obj.get("behind_by").getAsInt());
+                default -> new RemoteVersion(BranchStatus.UNKNOWN);
+            };
         } catch (JsonSyntaxException | NumberFormatException e) {
             e.printStackTrace();
             return new RemoteVersion(BranchStatus.ERROR);
@@ -208,78 +197,53 @@ public final class UpdateChecker {
 
     public ComponentHolder[] getVersionMessages(final boolean sendLatestMessage, final boolean verboseErrors, final CommandSource source) {
         if (!ess.getSettings().isUpdateCheckEnabled()) {
-            return new ComponentHolder[] {source.tlComponent("versionCheckDisabled")};
+            return new ComponentHolder[]{source.tlComponent("versionCheckDisabled")};
         }
 
         if (this.isDevBuild()) {
             final RemoteVersion latestDev = this.fetchLatestDev().join();
-            switch (latestDev.getBranchStatus()) {
+            switch (latestDev.branchStatus()) {
                 case IDENTICAL: {
-                    return sendLatestMessage ? new ComponentHolder[] {source.tlComponent("versionDevLatest")} : new ComponentHolder[] {};
+                    return sendLatestMessage ? new ComponentHolder[]{source.tlComponent("versionDevLatest")} : new ComponentHolder[]{};
                 }
                 case BEHIND: {
-                    return new ComponentHolder[] {source.tlComponent("versionDevBehind", latestDev.getDistance()),
+                    return new ComponentHolder[]{source.tlComponent("versionDevBehind", latestDev.distance()),
                             source.tlComponent("versionReleaseNewLink", "https://essentialsx.net/downloads.html")};
                 }
                 case AHEAD:
                 case DIVERGED: {
-                    return new ComponentHolder[] {source.tlComponent(latestDev.getDistance() == 0 ? "versionDevDivergedLatest" : "versionDevDiverged", latestDev.getDistance()),
-                            source.tlComponent("versionDevDivergedBranch", this.getVersionBranch()) };
+                    return new ComponentHolder[]{source.tlComponent(latestDev.distance() == 0 ? "versionDevDivergedLatest" : "versionDevDiverged", latestDev.distance()),
+                            source.tlComponent("versionDevDivergedBranch", this.getVersionBranch())};
                 }
                 case UNKNOWN: {
-                    return verboseErrors ? new ComponentHolder[] {source.tlComponent("versionCustom", this.getBuildInfo())} : new ComponentHolder[] {};
+                    return verboseErrors ? new ComponentHolder[]{source.tlComponent("versionCustom", this.getBuildInfo())} : new ComponentHolder[]{};
                 }
                 case ERROR: {
-                    return new ComponentHolder[] {source.tlComponent(verboseErrors ? "versionError" : "versionErrorPlayer", this.getBuildInfo())};
+                    return new ComponentHolder[]{source.tlComponent(verboseErrors ? "versionError" : "versionErrorPlayer", this.getBuildInfo())};
                 }
                 default: {
-                    return new ComponentHolder[] {};
+                    return new ComponentHolder[]{};
                 }
             }
         } else {
             final RemoteVersion latestRelease = this.fetchLatestRelease().join();
-            switch (latestRelease.getBranchStatus()) {
-                case IDENTICAL: {
-                    return sendLatestMessage ? new ComponentHolder[] {source.tlComponent("versionReleaseLatest")} : new ComponentHolder[] {};
-                }
-                case BEHIND: {
-                    return new ComponentHolder[] {source.tlComponent("versionReleaseNew", this.getLatestRelease()),
-                            source.tlComponent("versionReleaseNewLink", "https://essentialsx.net/downloads.html?branch=stable")};
-                }
-                case DIVERGED: //WhatChamp
-                case AHEAD: //monkaW?
-                case UNKNOWN: {
-                    return verboseErrors ? new ComponentHolder[] {source.tlComponent("versionCustom", this.getBuildInfo())} : new ComponentHolder[] {};
-                }
-                case ERROR: {
-                    return new ComponentHolder[] {source.tlComponent(verboseErrors ? "versionError" : "versionErrorPlayer", this.getBuildInfo())};
-                }
-                default: {
-                    return new ComponentHolder[] {};
-                }
-            }
+            return switch (latestRelease.branchStatus()) {
+                case IDENTICAL ->
+                        sendLatestMessage ? new ComponentHolder[]{source.tlComponent("versionReleaseLatest")} : new ComponentHolder[]{};
+                case BEHIND -> new ComponentHolder[]{source.tlComponent("versionReleaseNew", this.getLatestRelease()),
+                        source.tlComponent("versionReleaseNewLink", "https://essentialsx.net/downloads.html?branch=stable")}; //WhatChamp
+                //monkaW?
+                case DIVERGED, AHEAD, UNKNOWN ->
+                        verboseErrors ? new ComponentHolder[]{source.tlComponent("versionCustom", this.getBuildInfo())} : new ComponentHolder[]{};
+                case ERROR ->
+                        new ComponentHolder[]{source.tlComponent(verboseErrors ? "versionError" : "versionErrorPlayer", this.getBuildInfo())};
+            };
         }
     }
 
-    private static class RemoteVersion {
-        private final BranchStatus branchStatus;
-        private final int distance;
-
+    private record RemoteVersion(BranchStatus branchStatus, int distance) {
         RemoteVersion(BranchStatus branchStatus) {
             this(branchStatus, 0);
-        }
-
-        RemoteVersion(BranchStatus branchStatus, int distance) {
-            this.branchStatus = branchStatus;
-            this.distance = distance;
-        }
-
-        public BranchStatus getBranchStatus() {
-            return branchStatus;
-        }
-
-        public int getDistance() {
-            return distance;
         }
     }
 

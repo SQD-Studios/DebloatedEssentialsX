@@ -17,20 +17,12 @@ import java.util.regex.Pattern;
 
 public final class ReflUtil {
     public static final NMSVersion V1_12_R1 = NMSVersion.fromString("v1_12_R1");
-    public static final NMSVersion V1_11_R1 = NMSVersion.fromString("v1_11_R1");
-    public static final NMSVersion V1_17_R1 = NMSVersion.fromString("v1_17_R1");
-    public static final NMSVersion V1_18_R1 = NMSVersion.fromString("v1_18_R1");
-    public static final NMSVersion V1_19_R1 = NMSVersion.fromString("v1_19_R1");
-    public static final NMSVersion V1_19_R2 = NMSVersion.fromString("v1_19_R2");
-    public static final NMSVersion V1_20_R4 = NMSVersion.fromString("v1_20_R4");
-    public static final NMSVersion V1_21_R6 = NMSVersion.fromString("v1_21_R6");
-    public static final NMSVersion V1_21_R7 = NMSVersion.fromString("v1_21_R7");
+
     private static final Map<String, Class<?>> classCache = new HashMap<>();
     private static final Table<Class<?>, String, Method> methodCache = HashBasedTable.create();
     private static final Table<Class<?>, MethodParams, Method> methodParamCache = HashBasedTable.create();
     private static final Table<Class<?>, String, Field> fieldCache = HashBasedTable.create();
     private static final Map<Class<?>, Constructor<?>> constructorCache = new HashMap<>();
-    private static final Table<Class<?>, ConstructorParams, Constructor<?>> constructorParamCache = HashBasedTable.create();
     private static NMSVersion nmsVersionObject;
     private static String nmsVersion;
 
@@ -69,12 +61,8 @@ public final class ReflUtil {
         return nmsVersionObject;
     }
 
-    public static boolean isMojMap() {
-        return getNmsVersionObject().getMajor() == 99;
-    }
-
     public static Class<?> getNMSClass(final String className) {
-        return getClassCached("net.minecraft.server" + (ReflUtil.getNmsVersionObject().isLowerThan(ReflUtil.V1_17_R1) ? "." + getNMSVersion() : "") + "." + className);
+        return getClassCached("net.minecraft.server" + "." + className);
     }
 
     public static Class<?> getOBCClass(final String className) {
@@ -151,30 +139,8 @@ public final class ReflUtil {
         }
     }
 
-    public static Constructor<?> getConstructorCached(final Class<?> clazz, final Class<?>... params) {
-        final ConstructorParams constructorParams = new ConstructorParams(params);
-        if (constructorParamCache.contains(clazz, constructorParams)) {
-            return constructorParamCache.get(clazz, constructorParams);
-        }
-        try {
-            final Constructor<?> constructor = clazz.getDeclaredConstructor(params);
-            constructor.setAccessible(true);
-            constructorParamCache.put(clazz, constructorParams, constructor);
-            return constructor;
-        } catch (final NoSuchMethodException e) {
-            return null;
-        }
-    }
-
     // Adapted from @minecrafter
-    private static class MethodParams {
-        private final String name;
-        private final Class<?>[] params;
-
-        MethodParams(final String name, final Class<?>[] params) {
-            this.name = name;
-            this.params = params;
-        }
+    private record MethodParams(String name, Class<?>[] params) {
 
         // Ugly autogenned Lombok code
         @Override
@@ -182,10 +148,9 @@ public final class ReflUtil {
             if (o == this) {
                 return true;
             }
-            if (!(o instanceof MethodParams)) {
+            if (!(o instanceof MethodParams that)) {
                 return false;
             }
-            final MethodParams that = (MethodParams) o;
             if (!that.canEqual(this)) {
                 return false;
             }
@@ -212,30 +177,6 @@ public final class ReflUtil {
             result = result * 31 + ((thisName == null) ? 0 : thisName.hashCode());
             result = result * 31 + Arrays.deepHashCode(this.params);
             return result;
-        }
-    }
-
-    // Necessary for deepequals
-    private static class ConstructorParams {
-        private final Class<?>[] params;
-
-        ConstructorParams(final Class<?>[] params) {
-            this.params = params;
-        }
-
-        @Override
-        public boolean equals(final Object o) {
-            if (this == o) return true;
-            if (o == null || getClass() != o.getClass()) return false;
-
-            final ConstructorParams that = (ConstructorParams) o;
-
-            return Arrays.deepEquals(params, that.params);
-        }
-
-        @Override
-        public int hashCode() {
-            return Arrays.deepHashCode(params);
         }
     }
 
@@ -269,32 +210,8 @@ public final class ReflUtil {
             return new NMSVersion(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)), Integer.parseInt(matcher.group(3)));
         }
 
-        public boolean isHigherThan(final NMSVersion o) {
-            return compareTo(o) > 0;
-        }
-
-        public boolean isHigherThanOrEqualTo(final NMSVersion o) {
-            return compareTo(o) >= 0;
-        }
-
-        public boolean isLowerThan(final NMSVersion o) {
-            return compareTo(o) < 0;
-        }
-
-        public boolean isLowerThanOrEqualTo(final NMSVersion o) {
-            return compareTo(o) <= 0;
-        }
-
         public int getMajor() {
             return major;
-        }
-
-        public int getMinor() {
-            return minor;
-        }
-
-        public int getRelease() {
-            return release;
         }
 
         @Override
@@ -307,8 +224,8 @@ public final class ReflUtil {
             }
             final NMSVersion that = (NMSVersion) o;
             return major == that.major &&
-                minor == that.minor &&
-                release == that.release;
+                    minor == that.minor &&
+                    release == that.release;
         }
 
         @Override

@@ -1,117 +1,113 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.utils.DateUtil;
 import com.earth2me.essentials.utils.FormatUtil;
 import net.ess3.api.TranslatableException;
 import net.essentialsx.api.v2.events.UserActionEvent;
-import org.bukkit.Bukkit;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.Location;
-import org.bukkit.Server;
 import org.bukkit.World;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
-public class Commandme extends EssentialsCommand {
-    public Commandme() {
-        super("me");
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+@Command("me")
+@Aliases({"action", "eaction", "describe", "edescribe", "eme"})
+@Permission("essentials.me")
+public class Commandme {
+    private final Essentials essentials;
+
+    public Commandme(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        if (user.isMuted()) {
-            final String dateDiff = user.getMuteTimeout() > 0 ? DateUtil.formatDateDiff(user.getMuteTimeout()) : null;
-            if (dateDiff == null) {
-                throw new TranslatableException(user.hasMuteReason() ? "voiceSilencedReason" : "voiceSilenced", user.getMuteReason());
-            }
-            throw new TranslatableException(user.hasMuteReason() ? "voiceSilencedReasonTime" : "voiceSilencedTime", dateDiff, user.getMuteReason());
-        }
-
-        if (args.length < 1) {
-            throw new NotEnoughArgumentsException();
-        }
-
-        String message = getFinalArg(args, 0);
-        message = FormatUtil.formatMessage(user, "essentials.chat", message);
-
-        user.setDisplayNick();
-        long radius = ess.getSettings().getChatRadius();
-        if (radius < 1) {
-            ess.broadcastTl("action", user.getDisplayName(), message);
-            ess.getServer().getPluginManager().callEvent(new UserActionEvent(user, message, Collections.unmodifiableCollection(ess.getServer().getOnlinePlayers())));
+    @Executes
+    void run(final CommandSender sender, @StringArg(GREEDY) final String message) {
+        essentials.recordCommand("me");
+        final CommandSource source = new CommandSource(essentials, sender);
+        if (!source.isPlayer()) {
+            essentials.broadcastTl("action", "@", FormatUtil.replaceFormat(message));
             return;
         }
-        radius *= radius;
 
-        final World world = user.getWorld();
-        final Location loc = user.getLocation();
-        final Set<User> outList = new HashSet<>();
+        final User user = essentials.getUser(source.getPlayer());
+        try {
+            if (user.isMuted()) {
+                final String dateDiff = user.getMuteTimeout() > 0 ? DateUtil.formatDateDiff(user.getMuteTimeout()) : null;
+                if (dateDiff == null) {
+                    throw new TranslatableException(user.hasMuteReason() ? "voiceSilencedReason" : "voiceSilenced", user.getMuteReason());
+                }
+                throw new TranslatableException(user.hasMuteReason() ? "voiceSilencedReasonTime" : "voiceSilencedTime", dateDiff, user.getMuteReason());
+            }
 
-        for (final Player player : Bukkit.getOnlinePlayers()) {
-            final User onlineUser = ess.getUser(player);
-            if (!onlineUser.equals(user)) {
-                boolean abort = false;
-                final Location playerLoc = onlineUser.getLocation();
-                if (playerLoc.getWorld() != world) {
-                    abort = true;
-                } else if (onlineUser.isIgnoredPlayer(user)) {
-                    abort = true;
-                } else {
-                    final double delta = playerLoc.distanceSquared(loc);
-                    if (delta > radius) {
+            final String formattedMessage = FormatUtil.formatMessage(user, "essentials.chat", message);
+            user.setDisplayNick();
+            long radius = essentials.getSettings().getChatRadius();
+            if (radius < 1) {
+                essentials.broadcastTl("action", user.getDisplayName(), formattedMessage);
+                essentials.getServer().getPluginManager().callEvent(new UserActionEvent(user, formattedMessage, Collections.unmodifiableCollection(essentials.getOnlinePlayers())));
+                return;
+            }
+            radius *= radius;
+
+            final World world = user.getWorld();
+            final Location location = user.getLocation();
+            final Set<User> recipients = new HashSet<>();
+
+            for (final Player player : essentials.getOnlinePlayers()) {
+                final User onlineUser = essentials.getUser(player);
+                if (!onlineUser.equals(user)) {
+                    boolean abort = false;
+                    final Location playerLocation = onlineUser.getLocation();
+                    if (playerLocation.getWorld() != world) {
+                        abort = true;
+                    } else if (onlineUser.isIgnoredPlayer(user)) {
+                        abort = true;
+                    } else if (playerLocation.distanceSquared(location) > radius) {
                         abort = true;
                     }
-                }
-                if (abort) {
-                    if (onlineUser.isAuthorized("essentials.chat.spy")) {
-                        outList.add(onlineUser); // Just use the same list unless we wanted to format spyying for this.
+                    if (abort) {
+                        if (onlineUser.isAuthorized("essentials.chat.spy")) {
+                            recipients.add(onlineUser);
+                        }
+                    } else {
+                        recipients.add(onlineUser);
                     }
                 } else {
-                    outList.add(onlineUser);
+                    recipients.add(onlineUser);
                 }
-            } else {
-                outList.add(onlineUser); // Add yourself to the list.
-            }
-        }
-
-        if (outList.size() < 2) {
-            user.sendTl("localNoOne");
-        }
-
-        for (final User onlineUser : outList) {
-            onlineUser.sendTl("action", user.getDisplayName(), message);
-        }
-
-        // Only take the time to generate this list if there are listeners.
-        if (UserActionEvent.getHandlerList().getRegisteredListeners().length > 0) {
-            final Set<Player> outListPlayers = new HashSet<>();
-            for (final User onlineUser : outList) {
-                outListPlayers.add(onlineUser.getBase());
             }
 
-            ess.getServer().getPluginManager().callEvent(new UserActionEvent(user, message, Collections.unmodifiableCollection(outListPlayers)));
+            if (recipients.size() < 2) {
+                user.sendTl("localNoOne");
+            }
+
+            for (final User onlineUser : recipients) {
+                onlineUser.sendTl("action", user.getDisplayName(), formattedMessage);
+            }
+
+            if (UserActionEvent.getHandlerList().getRegisteredListeners().length > 0) {
+                final Set<Player> recipientPlayers = new HashSet<>();
+                for (final User onlineUser : recipients) {
+                    recipientPlayers.add(onlineUser.getBase());
+                }
+
+                essentials.getServer().getPluginManager().callEvent(new UserActionEvent(user, formattedMessage, Collections.unmodifiableCollection(recipientPlayers)));
+            }
+        } catch (final TranslatableException exception) {
+            essentials.showError(source, exception, "me");
         }
-    }
-
-    @Override
-    public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 1) {
-            throw new NotEnoughArgumentsException();
-        }
-
-        String message = getFinalArg(args, 0);
-        message = FormatUtil.replaceFormat(message);
-
-        ess.broadcastTl("action", "@", message);
-    }
-
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
-        return Collections.emptyList();
     }
 }

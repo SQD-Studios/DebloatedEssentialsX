@@ -1,62 +1,89 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.utils.MaterialUtil;
 import com.earth2me.essentials.utils.StringUtil;
-import com.earth2me.essentials.utils.VersionUtil;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.Server;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
-public class Commanditemdb extends EssentialsCommand {
-    public Commanditemdb() {
-        super("itemdb");
+import static net.strokkur.commands.arguments.StringArgType.WORD;
+
+@Command("itemdb")
+@Aliases({"dura", "edura", "durability", "edurability", "eitemdb", "itemno", "eitemno"})
+@Permission("essentials.itemdb")
+public class Commanditemdb {
+    private final Essentials essentials;
+
+    public Commanditemdb(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        ItemStack itemStack = null;
-        boolean itemHeld = false;
-        if (args.length == 0) {
-            if (sender.isPlayer() && sender.getPlayer() != null) {
-                itemHeld = true;
-                itemStack = ess.getUser(sender.getPlayer()).getItemInHand();
-            }
-            if (itemStack == null) {
-                throw new NotEnoughArgumentsException();
-            }
-        } else {
-            itemStack = ess.getItemDb().get(args[0]);
+    @Executes
+    void displayHeldItem(final CommandSender commandSender) {
+        essentials.recordCommand("itemdb");
+        if (!(commandSender instanceof Player player)) {
+            essentials.showError(new CommandSource(essentials, commandSender), new NotEnoughArgumentsException(), "itemdb");
+            return;
         }
-
-        String itemId = "none";
-
-        if (VersionUtil.PRE_FLATTENING) {
-            itemId = itemStack.getType().getId() + ":" + itemStack.getDurability();
+        final CommandSource sender = new CommandSource(essentials, player);
+        final ItemStack itemStack = essentials.getUser(player).getItemInHand();
+        if (itemStack == null) {
+            essentials.showError(sender, new NotEnoughArgumentsException(), "itemdb");
+            return;
         }
+        try {
+            display(sender, itemStack, true);
+        } catch (final Exception exception) {
+            essentials.showError(sender, exception, "itemdb");
+        }
+    }
 
+    @Executes
+    void displayItem(final CommandSender commandSender, @ItemSuggestions @StringArg(WORD) final String itemName) {
+        essentials.recordCommand("itemdb");
+        final CommandSource sender = new CommandSource(essentials, commandSender);
+        try {
+            display(sender, essentials.getItemDb().get(itemName), false);
+        } catch (final Exception exception) {
+            essentials.showError(sender, exception, "itemdb");
+        }
+    }
+
+    private void display(final CommandSource sender, final ItemStack itemStack, final boolean itemHeld) throws Exception {
+        final String itemId = "none";
         sender.sendTl("itemType", itemStack.getType().toString(), itemId);
 
-        // Don't send IDs twice
         if (!sender.tl("itemType").contains("{1}") && !itemId.equals("none")) {
             sender.sendTl("itemId", itemId);
         }
 
         if (itemHeld && itemStack.getType() != Material.AIR) {
-            final int maxuses = itemStack.getType().getMaxDurability();
-            final int durability = (maxuses + 1) - MaterialUtil.getDamage(itemStack);
-            if (maxuses != 0) {
+            final int maxUses = itemStack.getType().getMaxDurability();
+            final int durability = (maxUses + 1) - MaterialUtil.getDamage(itemStack);
+            if (maxUses != 0) {
                 sender.sendTl("durability", Integer.toString(durability));
             }
         }
 
-        List<String> nameList = ess.getItemDb().nameList(itemStack);
+        List<String> nameList = essentials.getItemDb().nameList(itemStack);
         nameList = nameList != null ? new ArrayList<>(nameList) : new ArrayList<>();
-        nameList.addAll(ess.getCustomItemResolver().getAliasesFor(ess.getItemDb().name(itemStack)));
+        nameList.addAll(essentials.getCustomItemResolver().getAliasesFor(essentials.getItemDb().name(itemStack)));
         if (nameList.isEmpty()) {
             return;
         }
@@ -65,16 +92,25 @@ public class Commanditemdb extends EssentialsCommand {
         if (nameList.size() > 15) {
             nameList = nameList.subList(0, 14);
         }
-        final String itemNameList = StringUtil.joinList(", ", nameList);
-        sender.sendTl("itemNames", itemNameList);
+        sender.sendTl("itemNames", StringUtil.joinList(", ", nameList));
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            return getItems();
-        } else {
-            return Collections.emptyList();
+    @CustomSuggestion
+    public @interface ItemSuggestions {
+    }
+
+    @ItemSuggestions
+    public static CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestItems(
+            final com.mojang.brigadier.context.CommandContext<io.papermc.paper.command.brigadier.CommandSourceStack> context,
+            final com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        for (final Plugin plugin : Bukkit.getPluginManager().getPlugins()) {
+            if (plugin instanceof Essentials essentials) {
+                for (final String itemName : essentials.getItemDb().listNames()) {
+                    builder.suggest(itemName);
+                }
+                break;
+            }
         }
+        return builder.buildFuture();
     }
 }

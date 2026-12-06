@@ -6,6 +6,7 @@ import net.essentialsx.providers.ProviderTest;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Player;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 
 @SuppressWarnings("UnstableApiUsage")

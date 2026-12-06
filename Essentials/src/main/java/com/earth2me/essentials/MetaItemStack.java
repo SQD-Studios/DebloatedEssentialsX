@@ -165,47 +165,15 @@ public class MetaItemStack {
         completePotion = true;
     }
 
-    public boolean canSpawn(final IEssentials ess) {
-        if (VersionUtil.PRE_FLATTENING) {
-            try {
-                ess.getServer().getUnsafe().modifyItemStack(stack.clone(), "{}");
-                return true;
-            } catch (final NoSuchMethodError nsme) {
-                return true;
-            } catch (final Throwable npe) {
-                if (ess.getSettings().isDebug()) {
-                    ess.getLogger().log(Level.INFO, "Itemstack is invalid", npe);
-                }
-                return false;
-            }
-        }
+    public boolean canSpawn() {
         return stack.getType().isItem();
     }
 
     public void parseStringMeta(final CommandSource sender, final boolean allowUnsafe, final String[] string, final int fromArg, final IEssentials ess) throws Exception {
-        final boolean nbtIsKill = VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_20_6_R01);
-
         if (string[fromArg].startsWith("{") && hasMetaPermission(sender, "vanilla", false, true, ess)) {
-            if (nbtIsKill) {
-                throw new TranslatableException("noMetaNbtKill");
-            }
+            throw new TranslatableException("noMetaNbtKill");
 
-            try {
-                stack = ess.getServer().getUnsafe().modifyItemStack(stack, Joiner.on(' ').join(Arrays.asList(string).subList(fromArg, string.length)));
-            } catch (final NullPointerException npe) {
-                if (ess.getSettings().isDebug()) {
-                    ess.getLogger().log(Level.INFO, "Itemstack is invalid", npe);
-                }
-            } catch (final NoSuchMethodError nsme) {
-                throw new TranslatableException(nsme, "noMetaJson");
-            } catch (final Throwable throwable) {
-                throw new Exception(throwable.getMessage(), throwable);
-            }
         } else if (string[fromArg].startsWith("[") && hasMetaPermission(sender, "vanilla", false, true, ess)) {
-            if (!nbtIsKill) {
-                throw new TranslatableException("noMetaComponents");
-            }
-
             try {
                 final String components = Joiner.on(' ').join(Arrays.asList(string).subList(fromArg, string.length));
                 // From 1.20.6 through 1.21.11, modifyItemStack parses its argument as a full item string, so the item's
@@ -270,12 +238,10 @@ public class MetaItemStack {
             meta.setLore(lore);
             stack.setItemMeta(meta);
         } else if ((split[0].equalsIgnoreCase("custom-model-data") || split[0].equalsIgnoreCase("cmd")) && hasMetaPermission(sender, "custom-model-data", false, true, ess)) {
-            if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_14_R01)) {
-                final int value = split.length <= 1 ? 0 : Integer.parseInt(split[1]);
-                final ItemMeta meta = stack.getItemMeta();
-                meta.setCustomModelData(value);
-                stack.setItemMeta(meta);
-            }
+            final int value = split.length == 1 ? 0 : Integer.parseInt(split[1]);
+            final ItemMeta meta = stack.getItemMeta();
+            meta.setCustomModelData(value);
+            stack.setItemMeta(meta);
         } else if (split[0].equalsIgnoreCase("unbreakable") && hasMetaPermission(sender, "unbreakable", false, true, ess)) {
             final boolean value = split.length <= 1 || Boolean.parseBoolean(split[1]);
             setUnbreakable(ess, stack, value);

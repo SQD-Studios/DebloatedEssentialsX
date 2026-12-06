@@ -2,18 +2,12 @@ package com.earth2me.essentials;
 
 import com.earth2me.essentials.adventure.AdventureUtil;
 import com.earth2me.essentials.adventure.ComponentHolder;
-import com.earth2me.essentials.commands.IEssentialsCommand;
 import com.earth2me.essentials.craftbukkit.Inventories;
 import com.earth2me.essentials.economy.EconomyLayer;
 import com.earth2me.essentials.economy.EconomyLayers;
 import com.earth2me.essentials.messaging.IMessageRecipient;
 import com.earth2me.essentials.messaging.SimpleMessageRecipient;
-import com.earth2me.essentials.utils.DateUtil;
-import com.earth2me.essentials.utils.EnumUtil;
-import com.earth2me.essentials.utils.FormatUtil;
-import com.earth2me.essentials.utils.NumberUtil;
-import com.earth2me.essentials.utils.TriState;
-import com.earth2me.essentials.utils.VersionUtil;
+import com.earth2me.essentials.utils.*;
 import com.google.common.collect.Lists;
 import net.ess3.api.IEssentials;
 import net.ess3.api.MaxMoneyException;
@@ -26,6 +20,7 @@ import net.ess3.provider.PlayerLocaleProvider;
 import net.essentialsx.api.v2.events.PreTransactionEvent;
 import net.essentialsx.api.v2.events.TransactionEvent;
 import net.essentialsx.api.v2.services.mail.MailSender;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Statistic;
@@ -39,17 +34,7 @@ import org.bukkit.potion.PotionEffectType;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.GregorianCalendar;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
@@ -122,16 +107,6 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
 
     public IEssentials getEssentials() {
         return ess;
-    }
-
-    @Override
-    public boolean isAuthorized(final IEssentialsCommand cmd) {
-        return isAuthorized(cmd, "essentials.");
-    }
-
-    @Override
-    public boolean isAuthorized(final IEssentialsCommand cmd, final String permissionPrefix) {
-        return isAuthorized(permissionPrefix + (cmd.getName().equals("r") ? "msg" : cmd.getName()));
     }
 
     @Override
@@ -377,16 +352,7 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         if (ess.getSettings().permissionBasedItemSpawn()) {
             final String name = material.toString().toLowerCase(Locale.ENGLISH).replace("_", "");
 
-            if (isAuthorized("essentials.itemspawn.item-all") || isAuthorized("essentials.itemspawn.item-" + name))
-                return true;
-
-            if (VersionUtil.PRE_FLATTENING) {
-                //noinspection deprecation
-                final int id = material.getId();
-                return isAuthorized("essentials.itemspawn.item-" + id);
-            }
-
-            return false;
+            return isAuthorized("essentials.itemspawn.item-all") || isAuthorized("essentials.itemspawn.item-" + name);
         }
 
         return isAuthorized("essentials.itemspawn.exempt") || !ess.getSettings().itemSpawnBlacklist().contains(material);
@@ -705,9 +671,9 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         if (ess.getSettings().isAfkListName()) {
             if (isAfk()) {
                 final String afkName = ess.getSettings().getAfkListName().replace("{PLAYER}", getDisplayName()).replace("{USERNAME}", getName());
-                getBase().setPlayerListName(afkName);
+                getBase().playerListName(Component.text(afkName));
             } else {
-                getBase().setPlayerListName(null);
+                getBase().playerListName(null);
                 setDisplayNick();
             }
         }
@@ -791,7 +757,7 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
                     if (ess.getSettings().getTeleportWhenFreePolicy() == ISettings.TeleportWhenFreePolicy.BACK) {
                         final CompletableFuture<Boolean> future = new CompletableFuture<>();
                         getAsyncTeleport().back(future);
-                        future.exceptionally(e -> {
+                        future.exceptionally(_ -> {
                             getAsyncTeleport().respawn(null, TeleportCause.PLUGIN, new CompletableFuture<>());
                             return false;
                         });
@@ -912,7 +878,7 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
             } else {
                 // If `afk-timeout-commands` in config.yml is populated, execute the command(s) instead of kicking the player.
                 for (final String command : ess.getSettings().getAfkTimeoutCommands()) {
-                    if (command == null || command.isEmpty()){
+                    if (command == null || command.isEmpty()) {
                         continue;
                     }
                     // Replace placeholders in the command with actual values.
@@ -1347,7 +1313,7 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
     @Override
     public Block getTargetBlock(int maxDistance) {
         final Block block;
-        if (VersionUtil.getServerBukkitVersion().isLowerThan(VersionUtil.v1_13_2_R01) || (block = base.getTargetBlockExact(maxDistance)) == null) {
+        if ((block = base.getTargetBlockExact(maxDistance)) == null) {
             return base.getTargetBlock(null, maxDistance);
         }
         return block;

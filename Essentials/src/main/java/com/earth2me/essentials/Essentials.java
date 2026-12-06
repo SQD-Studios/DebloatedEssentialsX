@@ -21,13 +21,8 @@ import com.earth2me.essentials.adventure.AdventureFacet;
 import com.earth2me.essentials.adventure.AdventureUtil;
 import com.earth2me.essentials.adventure.ComponentHolder;
 import com.earth2me.essentials.adventure.PaperAdventureFacet;
-import com.earth2me.essentials.adventure.SpigotAdventureFacet;
-import com.earth2me.essentials.commands.EssentialsCommand;
-import com.earth2me.essentials.commands.IEssentialsCommand;
-import com.earth2me.essentials.commands.NoChargeException;
-import com.earth2me.essentials.commands.NotEnoughArgumentsException;
-import com.earth2me.essentials.commands.PlayerNotFoundException;
-import com.earth2me.essentials.commands.QuietAbortException;
+import com.earth2me.essentials.commands.*;
+import com.earth2me.essentials.config.EssentialsConfiguration;
 import com.earth2me.essentials.economy.EconomyLayers;
 import com.earth2me.essentials.economy.vault.VaultEconomyProvider;
 import com.earth2me.essentials.items.AbstractItemDb;
@@ -46,85 +41,24 @@ import com.earth2me.essentials.textreader.SimpleTextInput;
 import com.earth2me.essentials.updatecheck.UpdateChecker;
 import com.earth2me.essentials.userstorage.ModernUserMap;
 import com.earth2me.essentials.utils.FormatUtil;
-import com.earth2me.essentials.utils.ModernPaperEnvironment;
 import com.earth2me.essentials.utils.PasteUtil;
 import com.earth2me.essentials.utils.VersionUtil;
-import io.papermc.lib.PaperLib;
-import net.ess3.api.Economy;
-import com.earth2me.essentials.config.EssentialsConfiguration;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import net.ess3.api.*;
 import net.ess3.api.IEssentials;
-import net.ess3.api.IItemDb;
-import net.ess3.api.IJails;
 import net.ess3.api.ISettings;
-import net.ess3.api.TranslatableException;
-import net.ess3.nms.refl.providers.ReflDataWorldInfoProvider;
-import net.ess3.nms.refl.providers.ReflFormattedCommandAliasProvider;
-import net.ess3.nms.refl.providers.ReflKnownCommandsProvider;
-import net.ess3.nms.refl.providers.ReflOnlineModeProvider;
-import net.ess3.nms.refl.providers.ReflPersistentDataProvider;
-import net.ess3.nms.refl.providers.ReflServerStateProvider;
-import net.ess3.nms.refl.providers.ReflSpawnEggProvider;
-import net.ess3.nms.refl.providers.ReflSpawnerBlockProvider;
-import net.ess3.nms.refl.providers.ReflSyncCommandsProvider;
-import net.ess3.provider.InventoryViewProvider;
-import net.ess3.provider.KnownCommandsProvider;
-import net.ess3.provider.PlayerLocaleProvider;
-import net.ess3.provider.ProviderListener;
-import net.ess3.provider.ServerStateProvider;
-import net.ess3.provider.providers.BaseBannerDataProvider;
-import net.ess3.provider.providers.BaseInventoryViewProvider;
-import net.ess3.provider.providers.BlockMetaSpawnerItemProvider;
-import net.ess3.provider.providers.BukkitMaterialTagProvider;
-import net.ess3.provider.providers.BukkitSpawnerBlockProvider;
-import net.ess3.provider.providers.BukkitTileEntityProvider;
-import net.ess3.provider.providers.FixedHeightWorldInfoProvider;
-import net.ess3.provider.providers.FlatSpawnEggProvider;
-import net.ess3.provider.providers.LegacyBannerDataProvider;
-import net.ess3.provider.providers.LegacyBiomeNameProvider;
-import net.ess3.provider.providers.LegacyPatternTypeProvider;
-import net.ess3.provider.providers.ModernPatternTypeProvider;
-import net.ess3.provider.providers.LegacyDamageEventProvider;
-import net.ess3.provider.providers.LegacyInventoryViewProvider;
-import net.ess3.provider.providers.LegacyItemUnbreakableProvider;
-import net.ess3.provider.providers.LegacyPlayerLocaleProvider;
-import net.ess3.provider.providers.LegacyPotionMetaProvider;
-import net.ess3.provider.providers.LegacySpawnEggProvider;
-import net.ess3.provider.providers.ModernDamageEventProvider;
-import net.ess3.provider.providers.ModernDataWorldInfoProvider;
-import net.ess3.provider.providers.ModernItemUnbreakableProvider;
-import net.ess3.provider.providers.ModernPersistentDataProvider;
-import net.ess3.provider.providers.ModernPlayerLocaleProvider;
-import net.ess3.provider.providers.ModernPotionMetaProvider;
-import net.ess3.provider.providers.ModernSignDataProvider;
-import net.ess3.provider.providers.ModernSyncCommandsProvider;
-import net.ess3.provider.providers.PaperBiomeKeyProvider;
-import net.ess3.provider.providers.PaperContainerProvider;
-import net.ess3.provider.providers.PaperKnownCommandsProvider;
-import net.ess3.provider.providers.PaperMaterialTagProvider;
-import net.ess3.provider.providers.PaperRecipeBookListener;
-import net.ess3.provider.providers.PaperSerializationProvider;
-import net.ess3.provider.providers.PaperServerStateProvider;
-import net.ess3.provider.providers.PaperTickCountProvider;
-import net.ess3.provider.providers.PaperTileEntityProvider;
-import net.ess3.provider.providers.PrehistoricPotionMetaProvider;
+import net.ess3.nms.refl.providers.*;
+import net.ess3.provider.*;
+import net.ess3.provider.providers.*;
 import net.essentialsx.api.v2.services.BalanceTop;
 import net.essentialsx.api.v2.services.mail.MailService;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.command.BlockCommandSender;
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandSender;
-import org.bukkit.command.PluginCommand;
-import org.bukkit.command.PluginIdentifiableCommand;
-import org.bukkit.command.TabCompleter;
+import org.bukkit.command.*;
 import org.bukkit.entity.Player;
-import org.bukkit.event.Cancellable;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
-import org.bukkit.event.HandlerList;
-import org.bukkit.event.Listener;
+import org.bukkit.event.*;
 import org.bukkit.event.player.PlayerEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.world.WorldLoadEvent;
@@ -135,22 +69,12 @@ import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitScheduler;
 import org.bukkit.scheduler.BukkitTask;
+import org.jspecify.annotations.NonNull;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.MissingResourceException;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.Objects;
 import java.util.stream.Collectors;
 
 import static com.earth2me.essentials.I18n.tlLiteral;
@@ -162,7 +86,6 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
     public static boolean TESTING = false;
     private final transient TNTExplodeListener tntListener = new TNTExplodeListener();
     private final transient Set<String> vanishedPlayers = new LinkedHashSet<>();
-    private final transient Map<String, IEssentialsCommand> commandMap = new HashMap<>();
     private final transient ProviderFactory providerFactory = new ProviderFactory(this);
     private transient ISettings settings;
     private transient Jails jails;
@@ -200,6 +123,182 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
 
     @Override
     public void onLoad() {
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS.newHandler(event -> {
+            CommandanvilBrigadier.register(event.registrar(), this);
+            CommandantiochBrigadier.register(event.registrar(), this);
+            CommandbanBrigadier.register(event.registrar(), this);
+            CommandbackupBrigadier.register(event.registrar(), this);
+            CommandbanipBrigadier.register(event.registrar(), this);
+            CommandtempbanBrigadier.register(event.registrar(), this);
+            CommandtempbanipBrigadier.register(event.registrar(), this);
+            CommandbookBrigadier.register(event.registrar(), this);
+            CommandbeezookaBrigadier.register(event.registrar(), this);
+            CommandbreakBrigadier.register(event.registrar(), this);
+            CommandpingBrigadier.register(event.registrar(), this);
+            CommandbroadcastBrigadier.register(event.registrar(), this);
+            CommandcartographytableBrigadier.register(event.registrar(), this);
+            CommandclearconfirmoffBrigadier.register(event.registrar(), this);
+            CommandclearconfirmonBrigadier.register(event.registrar(), this);
+            CommandclearinventoryconfirmtoggleBrigadier.register(event.registrar(), this);
+            CommandcondenseBrigadier.register(event.registrar(), this);
+            CommandcompassBrigadier.register(event.registrar(), this);
+            CommandcustomtextBrigadier.register(event.registrar(), this);
+            CommandcreatekitBrigadier.register(event.registrar(), this);
+            CommandecoBrigadier.register(event.registrar(), this);
+            CommandclearinventoryBrigadier.register(event.registrar(), this);
+            CommanddepthBrigadier.register(event.registrar(), this);
+            CommandenchantBrigadier.register(event.registrar(), this);
+            CommandexpBrigadier.register(event.registrar(), this);
+            CommandfireballBrigadier.register(event.registrar(), this);
+            CommandfireworkBrigadier.register(event.registrar(), this);
+            CommandhomeBrigadier.register(event.registrar(), this);
+            CommandsellBrigadier.register(event.registrar(), this);
+            CommandgiveBrigadier.register(event.registrar(), this);
+            CommandgamemodeBrigadier.register(event.registrar(), this);
+            CommandcreativeBrigadier.register(event.registrar(), this);
+            CommandsurvivalBrigadier.register(event.registrar(), this);
+            CommandadventureBrigadier.register(event.registrar(), this);
+            CommandspectatorBrigadier.register(event.registrar(), this);
+            CommandgmtBrigadier.register(event.registrar(), this);
+            CommandhelpBrigadier.register(event.registrar(), this);
+            CommandmailBrigadier.register(event.registrar(), this);
+            CommandkitBrigadier.register(event.registrar(), this);
+            CommandmsgBrigadier.register(event.registrar(), this);
+            CommandmuteBrigadier.register(event.registrar(), this);
+            CommandunmuteBrigadier.register(event.registrar(), this);
+            CommandpayBrigadier.register(event.registrar(), this);
+            CommanditemBrigadier.register(event.registrar(), this);
+            CommandpotionBrigadier.register(event.registrar(), this);
+            CommandnickBrigadier.register(event.registrar(), this);
+            CommandremoveBrigadier.register(event.registrar(), this);
+            CommandptimeBrigadier.register(event.registrar(), this);
+            CommandpweatherBrigadier.register(event.registrar(), this);
+            CommanddisposalBrigadier.register(event.registrar(), this);
+            CommandgcBrigadier.register(event.registrar(), this);
+            CommandhatBrigadier.register(event.registrar(), this);
+            CommandhealBrigadier.register(event.registrar(), this);
+            CommandhelpopBrigadier.register(event.registrar(), this);
+            CommandgrindstoneBrigadier.register(event.registrar(), this);
+            CommandinfoBrigadier.register(event.registrar(), this);
+            CommandjumpBrigadier.register(event.registrar(), this);
+            CommandjailsBrigadier.register(event.registrar(), this);
+            CommandkittycannonBrigadier.register(event.registrar(), this);
+            CommandgetposBrigadier.register(event.registrar(), this);
+            CommandbigtreeBrigadier.register(event.registrar(), this);
+            CommandtreeBrigadier.register(event.registrar(), this);
+            CommandextBrigadier.register(event.registrar(), this);
+            CommandloomBrigadier.register(event.registrar(), this);
+            CommandmeBrigadier.register(event.registrar(), this);
+            CommandmotdBrigadier.register(event.registrar(), this);
+            CommandnearBrigadier.register(event.registrar(), this);
+            CommandunlimitedBrigadier.register(event.registrar(), this);
+            CommandnukeBrigadier.register(event.registrar(), this);
+            CommandrecipeBrigadier.register(event.registrar(), this);
+            CommandspawnerBrigadier.register(event.registrar(), this);
+            CommandtprBrigadier.register(event.registrar(), this);
+            CommandworthBrigadier.register(event.registrar(), this);
+            CommandwarpBrigadier.register(event.registrar(), this);
+            CommandweatherBrigadier.register(event.registrar(), this);
+            CommandworldBrigadier.register(event.registrar(), this);
+            CommandrepairBrigadier.register(event.registrar(), this);
+            CommandsunBrigadier.register(event.registrar(), this);
+            CommandrainBrigadier.register(event.registrar(), this);
+            CommandstormBrigadier.register(event.registrar(), this);
+            CommandessentialsBrigadier.register(event.registrar(), this);
+            CommandtogglejailBrigadier.register(event.registrar(), this);
+            CommandtpBrigadier.register(event.registrar(), this);
+            CommandspawnmobBrigadier.register(event.registrar(), this);
+            CommandsudoBrigadier.register(event.registrar(), this);
+            CommandtpposBrigadier.register(event.registrar(), this);
+            CommandspeedBrigadier.register(event.registrar(), this);
+            CommandflyspeedBrigadier.register(event.registrar(), this);
+            CommandwalkspeedBrigadier.register(event.registrar(), this);
+            CommandtimeBrigadier.register(event.registrar(), this);
+            CommanddayBrigadier.register(event.registrar(), this);
+            CommandnightBrigadier.register(event.registrar(), this);
+            CommandrealnameBrigadier.register(event.registrar(), this);
+            CommandrulesBrigadier.register(event.registrar(), this);
+            CommandskullBrigadier.register(event.registrar(), this);
+            CommandstonecutterBrigadier.register(event.registrar(), this);
+            CommandsmithingtableBrigadier.register(event.registrar(), this);
+            CommandsuicideBrigadier.register(event.registrar(), this);
+            CommandthunderBrigadier.register(event.registrar(), this);
+            CommandbottomBrigadier.register(event.registrar(), this);
+            CommandtopBrigadier.register(event.registrar(), this);
+            CommandworkbenchBrigadier.register(event.registrar(), this);
+            CommandpowertoolBrigadier.register(event.registrar(), this);
+            CommandpowertooltoggleBrigadier.register(event.registrar(), this);
+            CommandpowertoollistBrigadier.register(event.registrar(), this);
+            CommandjailedplayersBrigadier.register(event.registrar(), this);
+            CommandpayconfirmtoggleBrigadier.register(event.registrar(), this);
+            CommandpayconfirmonBrigadier.register(event.registrar(), this);
+            CommandpayconfirmoffBrigadier.register(event.registrar(), this);
+            CommandkickallBrigadier.register(event.registrar(), this);
+            CommandlistBrigadier.register(event.registrar(), this);
+            CommandshowkitBrigadier.register(event.registrar(), this);
+            CommandkitresetBrigadier.register(event.registrar(), this);
+            CommanditemdbBrigadier.register(event.registrar(), this);
+            CommandplaytimeBrigadier.register(event.registrar(), this);
+            CommanditemloreBrigadier.register(event.registrar(), this);
+            CommanditemnameBrigadier.register(event.registrar(), this);
+            CommandsettprBrigadier.register(event.registrar(), this);
+            CommandbroadcastworldBrigadier.register(event.registrar(), this);
+            CommandrenamehomeBrigadier.register(event.registrar(), this);
+            CommandvanishBrigadier.register(event.registrar(), this);
+            CommandtpacancelBrigadier.register(event.registrar(), this);
+            CommandtpacceptBrigadier.register(event.registrar(), this);
+            CommandtpdenyBrigadier.register(event.registrar(), this);
+            CommandtpoBrigadier.register(event.registrar(), this);
+            CommandtpofflineBrigadier.register(event.registrar(), this);
+            CommandtpallBrigadier.register(event.registrar(), this);
+            CommandtphereBrigadier.register(event.registrar(), this);
+            CommandtpohereBrigadier.register(event.registrar(), this);
+            CommandtpaallBrigadier.register(event.registrar(), this);
+            CommandtpahereBrigadier.register(event.registrar(), this);
+            CommandtpaBrigadier.register(event.registrar(), this);
+            CommandrBrigadier.register(event.registrar(), this);
+            CommandlightningBrigadier.register(event.registrar(), this);
+            CommandburnBrigadier.register(event.registrar(), this);
+            CommandkickBrigadier.register(event.registrar(), this);
+            CommandrestBrigadier.register(event.registrar(), this);
+            CommandbalanceBrigadier.register(event.registrar(), this);
+            CommandbalancetopBrigadier.register(event.registrar(), this);
+            CommandbackBrigadier.register(event.registrar(), this);
+            CommandmsgtoggleBrigadier.register(event.registrar(), this);
+            CommandafkBrigadier.register(event.registrar(), this);
+            CommandpaytoggleBrigadier.register(event.registrar(), this);
+            CommandpayonBrigadier.register(event.registrar(), this);
+            CommandpayoffBrigadier.register(event.registrar(), this);
+            CommandeditsignBrigadier.register(event.registrar(), this);
+            CommandmoreBrigadier.register(event.registrar(), this);
+            CommandfeedBrigadier.register(event.registrar(), this);
+            CommanddeljailBrigadier.register(event.registrar(), this);
+            CommanddelwarpBrigadier.register(event.registrar(), this);
+            CommanddelkitBrigadier.register(event.registrar(), this);
+            CommandsetjailBrigadier.register(event.registrar(), this);
+            CommandsetwarpBrigadier.register(event.registrar(), this);
+            CommandsetworthBrigadier.register(event.registrar(), this);
+            CommandsethomeBrigadier.register(event.registrar(), this);
+            CommandtptoggleBrigadier.register(event.registrar(), this);
+            CommandflyBrigadier.register(event.registrar(), this);
+            CommandgodBrigadier.register(event.registrar(), this);
+            CommandiceBrigadier.register(event.registrar(), this);
+            CommandkillBrigadier.register(event.registrar(), this);
+            CommanddelhomeBrigadier.register(event.registrar(), this);
+            CommandwarpinfoBrigadier.register(event.registrar(), this);
+            CommandwhoisBrigadier.register(event.registrar(), this);
+            CommandseenBrigadier.register(event.registrar(), this);
+            CommandaltsBrigadier.register(event.registrar(), this);
+            CommandunbanBrigadier.register(event.registrar(), this);
+            CommandunbanipBrigadier.register(event.registrar(), this);
+            CommandrtoggleBrigadier.register(event.registrar(), this);
+            CommandtpautoBrigadier.register(event.registrar(), this);
+            CommandsocialspyBrigadier.register(event.registrar(), this);
+            CommandignoreBrigadier.register(event.registrar(), this);
+            CommandinvseeBrigadier.register(event.registrar(), this);
+            CommandenderchestBrigadier.register(event.registrar(), this);
+        }));
+
         try {
             // Vault registers their Essentials provider at low priority, so we have to use normal priority here
             Class.forName("net.milkbowl.vault.economy.Economy");
@@ -262,14 +361,10 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
                 getLogger().severe(getAdventureFacet().miniToLegacy(tlLiteral("serverSnapshot")));
             }
 
-            if (PaperLib.isPaper() && !PaperLib.isVersion(13) && VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_13_0_R01)) {
-                PaperLib.setCustomEnvironment(new ModernPaperEnvironment());
-            }
-
             final PluginManager pm = getServer().getPluginManager();
             for (final Plugin plugin : pm.getPlugins()) {
-                if (plugin.getDescription().getName().startsWith("Essentials") && !plugin.getDescription().getVersion().equals(this.getDescription().getVersion()) && !plugin.getDescription().getName().equals("EssentialsAntiCheat")) {
-                    getLogger().warning(getAdventureFacet().miniToLegacy(tlLiteral("versionMismatch", plugin.getDescription().getName())));
+                if (plugin.getPluginMeta().getName().startsWith("Essentials") && !plugin.getPluginMeta().getVersion().equals(this.getPluginMeta().getVersion()) && !plugin.getPluginMeta().getName().equals("EssentialsAntiCheat")) {
+                    getLogger().warning(getAdventureFacet().miniToLegacy(tlLiteral("versionMismatch", plugin.getPluginMeta().getName())));
                 }
             }
 
@@ -342,16 +437,16 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
             providerFactory.registerProvider(ReflSpawnerBlockProvider.class, BukkitSpawnerBlockProvider.class);
 
             // Spawn Egg Providers
-            providerFactory.registerProvider(LegacySpawnEggProvider.class, ReflSpawnEggProvider.class, FlatSpawnEggProvider.class);
+            providerFactory.registerProvider(ReflSpawnEggProvider.class, FlatSpawnEggProvider.class);
 
             //Potion Meta Provider
-            providerFactory.registerProvider(PrehistoricPotionMetaProvider.class, LegacyPotionMetaProvider.class, ModernPotionMetaProvider.class);
+            providerFactory.registerProvider(ModernPotionMetaProvider.class);
 
             //Banner Meta Provider
-            providerFactory.registerProvider(LegacyBannerDataProvider.class, BaseBannerDataProvider.class);
+            providerFactory.registerProvider(BaseBannerDataProvider.class);
 
             // Pattern Type Provider
-            providerFactory.registerProvider(LegacyPatternTypeProvider.class, ModernPatternTypeProvider.class);
+            providerFactory.registerProvider(ModernPatternTypeProvider.class);
 
             // Server State Provider
             providerFactory.registerProvider(ReflServerStateProvider.class, PaperServerStateProvider.class);
@@ -378,10 +473,10 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
             providerFactory.registerProvider(ReflPersistentDataProvider.class, ModernPersistentDataProvider.class);
 
             // Online Mode Provider
-            providerFactory.registerProvider(ReflOnlineModeProvider.class);
+            providerFactory.registerProvider(PaperOnlineModeProvider.class, ReflOnlineModeProvider.class);
 
             // Unbreakable Provider
-            providerFactory.registerProvider(LegacyItemUnbreakableProvider.class, ModernItemUnbreakableProvider.class);
+            providerFactory.registerProvider(ModernItemUnbreakableProvider.class);
 
             // World Info Provider
             providerFactory.registerProvider(FixedHeightWorldInfoProvider.class, ReflDataWorldInfoProvider.class, ModernDataWorldInfoProvider.class);
@@ -390,16 +485,13 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
             providerFactory.registerProvider(ModernSignDataProvider.class);
 
             // Player Locale Provider
-            providerFactory.registerProvider(ModernPlayerLocaleProvider.class, LegacyPlayerLocaleProvider.class);
+            providerFactory.registerProvider(ModernPlayerLocaleProvider.class);
 
             // Damage Event Provider
-            providerFactory.registerProvider(ModernDamageEventProvider.class, LegacyDamageEventProvider.class);
+            providerFactory.registerProvider(ModernDamageEventProvider.class);
 
             // Inventory View Provider
-            providerFactory.registerProvider(LegacyInventoryViewProvider.class, BaseInventoryViewProvider.class);
-
-            // Biome Name Provider
-            providerFactory.registerProvider(LegacyBiomeNameProvider.class);
+            providerFactory.registerProvider(BaseInventoryViewProvider.class);
 
             // Biome Key Provider
             providerFactory.registerProvider(PaperBiomeKeyProvider.class);
@@ -415,19 +507,17 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
             }
 
             // Event Providers
-            if (PaperLib.isPaper()) {
-                try {
-                    Class.forName("com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent");
-                    recipeBookEventProvider = new PaperRecipeBookListener(event -> {
-                        if (this.getUser(((PlayerEvent) event).getPlayer()).isRecipeSee()) {
-                            ((Cancellable) event).setCancelled(true);
-                        }
-                    });
-                    if (getSettings().isDebug()) {
-                        LOGGER.log(Level.INFO, "Registered Paper Recipe Book Event Listener");
+            try {
+                Class.forName("com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent");
+                recipeBookEventProvider = new PaperRecipeBookListener(event -> {
+                    if (this.getUser(((PlayerEvent) event).getPlayer()).isRecipeSee()) {
+                        ((Cancellable) event).setCancelled(true);
                     }
-                } catch (final ClassNotFoundException ignored) {
+                });
+                if (getSettings().isDebug()) {
+                    LOGGER.log(Level.INFO, "Registered Paper Recipe Book Event Listener");
                 }
+            } catch (final ClassNotFoundException ignored) {
             }
 
             execTimer.mark("Init(Providers)");
@@ -609,13 +699,6 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
         }
 
         i18n.updateLocale(settings.getLocale());
-        for (final String commandName : this.getDescription().getCommands().keySet()) {
-            final Command command = this.getCommand(commandName);
-            if (command != null) {
-                command.setDescription(getAdventureFacet().miniToLegacy(tlLiteral(commandName + "CommandDescription")));
-                command.setUsage(getAdventureFacet().miniToLegacy(tlLiteral(commandName + "CommandUsage")));
-            }
-        }
 
         final PluginManager pm = getServer().getPluginManager();
         registerListeners(pm);
@@ -628,260 +711,9 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
             adventureFacet.close();
         }
 
-        // Paper only started bundling a modern enough native Adventure (with the MiniMessage TagResolver API)
-        // in 1.18.2, so older versions must continue using our bundled Adventure via the Spigot facet.
-        if (VersionUtil.isPaper() && VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_18_2_R01)) {
-            adventureFacet = new PaperAdventureFacet(getSettings() != null ? getSettings().getPrimaryColor() : null, getSettings() != null ? getSettings().getSecondaryColor() : null);
-        } else {
-            adventureFacet = new SpigotAdventureFacet(this);
-        }
+        adventureFacet = new PaperAdventureFacet(getSettings() != null ? getSettings().getPrimaryColor() : null, getSettings() != null ? getSettings().getSecondaryColor() : null);
 
         AdventureUtil.setAdventureFacet(adventureFacet);
-    }
-
-    private IEssentialsCommand loadCommand(final String path, final String name, final IEssentialsModule module, final ClassLoader classLoader) throws Exception {
-        if (commandMap.containsKey(name)) {
-            return commandMap.get(name);
-        }
-        final IEssentialsCommand cmd = (IEssentialsCommand) classLoader.loadClass(path + name).getDeclaredConstructor().newInstance();
-        cmd.setEssentials(this);
-        cmd.setEssentialsModule(module);
-        commandMap.put(name, cmd);
-        return cmd;
-    }
-
-    public Map<String, IEssentialsCommand> getCommandMap() {
-        return commandMap;
-    }
-
-    @Override
-    public List<String> onTabComplete(final CommandSender sender, final Command command, final String commandLabel, final String[] args) {
-        return onTabCompleteEssentials(sender, command, commandLabel, args, Essentials.class.getClassLoader(),
-            "com.earth2me.essentials.commands.Command", "essentials.", null);
-    }
-
-    @Override
-    public List<String> onTabCompleteEssentials(final CommandSender cSender, final Command command, final String commandLabel, final String[] args,
-                                                final ClassLoader classLoader, final String commandPath, final String permissionPrefix,
-                                                final IEssentialsModule module) {
-        if (!getSettings().isCommandOverridden(command.getName()) && (!commandLabel.startsWith("e") || commandLabel.equalsIgnoreCase(command.getName()))) {
-            final Command pc = alternativeCommandsHandler.getAlternative(commandLabel);
-            if (pc instanceof PluginCommand) {
-                try {
-                    final TabCompleter completer = ((PluginCommand) pc).getTabCompleter();
-                    if (completer != null) {
-                        return completer.onTabComplete(cSender, command, commandLabel, args);
-                    }
-                } catch (final Exception ex) {
-                    LOGGER.log(Level.SEVERE, ex.getMessage(), ex);
-                }
-            }
-        }
-
-        try {
-            // Note: The tab completer is always a player, even when tab-completing in a command block
-            User user = null;
-            if (cSender instanceof Player) {
-                user = getUser((Player) cSender);
-            }
-
-            final CommandSource sender = new CommandSource(this, cSender);
-
-            // Check for disabled commands
-            if (getSettings().isCommandDisabled(commandLabel)) {
-                final Command newCmd = provider(KnownCommandsProvider.class).getKnownCommands().get(commandLabel);
-                if (newCmd != null && (!(newCmd instanceof PluginIdentifiableCommand) || ((PluginIdentifiableCommand) newCmd).getPlugin() != this)) {
-                    return newCmd.tabComplete(cSender, commandLabel, args);
-                }
-                return Collections.emptyList();
-            }
-
-            final IEssentialsCommand cmd;
-            try {
-                cmd = loadCommand(commandPath, command.getName(), module, classLoader);
-            } catch (final Exception ex) {
-                sender.sendTl("commandNotLoaded", commandLabel);
-                LOGGER.log(Level.SEVERE, getAdventureFacet().miniToLegacy(tlLiteral("commandNotLoaded", commandLabel)), ex);
-                return Collections.emptyList();
-            }
-
-            // Check authorization
-            if (user != null && !user.isAuthorized(cmd, permissionPrefix)) {
-                return Collections.emptyList();
-            }
-
-            if (user != null && user.isJailed() && !user.isAuthorized(cmd, "essentials.jail.allow.")) {
-                return Collections.emptyList();
-            }
-
-            // Run the command
-            try {
-                if (user == null) {
-                    return cmd.tabComplete(getServer(), sender, commandLabel, command, args);
-                } else {
-                    return cmd.tabComplete(getServer(), user, commandLabel, command, args);
-                }
-            } catch (final Exception ex) {
-                showError(sender, ex, commandLabel);
-                // Tab completion shouldn't fail
-                LOGGER.log(Level.SEVERE, getAdventureFacet().miniToLegacy(tlLiteral("commandFailed", commandLabel)), ex);
-                return Collections.emptyList();
-            }
-        } catch (final Throwable ex) {
-            LOGGER.log(Level.SEVERE, getAdventureFacet().miniToLegacy(tlLiteral("commandFailed", commandLabel)), ex);
-            return Collections.emptyList();
-        }
-    }
-
-    @Override
-    public boolean onCommand(final CommandSender sender, final Command command, final String commandLabel, final String[] args) {
-        metrics.markCommand(command.getName(), true);
-        return onCommandEssentials(sender, command, commandLabel, args, Essentials.class.getClassLoader(), "com.earth2me.essentials.commands.Command", "essentials.", null);
-    }
-
-    @Override
-    public boolean onCommandEssentials(final CommandSender cSender, final Command command, final String commandLabel, final String[] args, final ClassLoader classLoader, final String commandPath, final String permissionPrefix, final IEssentialsModule module) {
-        // Allow plugins to override the command via onCommand
-        if (!getSettings().isCommandOverridden(command.getName()) && (!commandLabel.startsWith("e") || commandLabel.equalsIgnoreCase(command.getName()))) {
-            if (getSettings().isDebug()) {
-                LOGGER.log(Level.INFO, "Searching for alternative to: " + commandLabel);
-            }
-            final Command pc = alternativeCommandsHandler.getAlternative(commandLabel);
-            if (pc != null) {
-                alternativeCommandsHandler.executed(commandLabel, pc);
-                try {
-                    pc.execute(cSender, commandLabel, args);
-                } catch (final Exception ex) {
-                    LOGGER.log(Level.SEVERE, ex.getMessage(), ex);
-                    if (cSender instanceof Player) {
-                        final PlayerLocaleProvider localeProvider = provider(PlayerLocaleProvider.class);
-                        final String miniMessageStr = tlLocale(I18n.getLocale(localeProvider.getLocale((Player) cSender)), "internalError");
-                        getAdventureFacet().send(cSender, getAdventureFacet().deserializeMiniMessage(miniMessageStr));
-                    } else {
-                        cSender.sendMessage(tlLiteral("internalError"));
-                    }
-                }
-                return true;
-            }
-        }
-
-        try {
-
-            User user = null;
-            Block bSenderBlock = null;
-            if (cSender instanceof Player) {
-                user = getUser((Player) cSender);
-            } else if (cSender instanceof BlockCommandSender) {
-                final BlockCommandSender bsender = (BlockCommandSender) cSender;
-                bSenderBlock = bsender.getBlock();
-            }
-
-            if (bSenderBlock != null) {
-                if (getSettings().logCommandBlockCommands()) {
-                    LOGGER.log(Level.INFO, "CommandBlock at " + bSenderBlock.getX() + "," + bSenderBlock.getY() + "," + bSenderBlock.getZ() + " issued server command: /" + commandLabel + " " + EssentialsCommand.getFinalArg(args, 0));
-                }
-            } else if (user == null) {
-                if (getSettings().logConsoleCommands()) {
-                    LOGGER.log(Level.INFO, cSender.getName()+ " issued server command: /" + commandLabel + " " + EssentialsCommand.getFinalArg(args, 0));
-                }
-            }
-
-            final CommandSource sender = new CommandSource(this, cSender);
-
-            // New mail notification
-            if (user != null && !getSettings().isCommandDisabled("mail") && !command.getName().equals("mail") && user.isAuthorized("essentials.mail")) {
-                user.notifyOfMail();
-            }
-
-            //Print version even if admin command is not available #easteregg
-            if (commandLabel.equalsIgnoreCase("essversion")) {
-                sender.sendMessage("This server is running Essentials " + getDescription().getVersion());
-                return true;
-            }
-
-            // Check for disabled commands
-            if (getSettings().isCommandDisabled(commandLabel)) {
-                final Command newCmd = provider(KnownCommandsProvider.class).getKnownCommands().get(commandLabel);
-                if (newCmd != null && (!(newCmd instanceof PluginIdentifiableCommand) || !isEssentialsPlugin(((PluginIdentifiableCommand) newCmd).getPlugin()))) {
-                    return newCmd.execute(cSender, commandLabel, args);
-                }
-                sender.sendTl("commandDisabled", commandLabel);
-                return true;
-            }
-
-            final IEssentialsCommand cmd;
-            try {
-                cmd = loadCommand(commandPath, command.getName(), module, classLoader);
-            } catch (final Exception ex) {
-                sender.sendTl("commandNotLoaded", commandLabel);
-                LOGGER.log(Level.SEVERE, getAdventureFacet().miniToLegacy(tlLiteral("commandNotLoaded", commandLabel)), ex);
-                return true;
-            }
-
-            // Check authorization
-            if (user != null && !user.isAuthorized(cmd, permissionPrefix)) {
-                LOGGER.log(Level.INFO, getAdventureFacet().miniToLegacy(tlLiteral("deniedAccessCommand", user.getName())));
-                user.sendTl("noAccessCommand");
-                return true;
-            }
-
-            if (user != null && user.isJailed() && !user.isAuthorized(cmd, "essentials.jail.allow.")) {
-                if (user.getJailTimeout() > 0) {
-                    user.sendTl("playerJailedFor", user.getName(), user.getFormattedJailTime());
-                } else {
-                    user.sendTl("jailMessage");
-                }
-                return true;
-            }
-
-            // Run the command
-            try {
-                if (user == null) {
-                    cmd.run(getServer(), sender, commandLabel, command, args);
-                } else {
-                    cmd.run(getServer(), user, commandLabel, command, args);
-                }
-                return true;
-            } catch (final NoChargeException | QuietAbortException ex) {
-                return true;
-            } catch (final NotEnoughArgumentsException ex) {
-                if (getSettings().isVerboseCommandUsages() && !cmd.getUsageStrings().isEmpty()) {
-                    sender.sendTl("commandHelpLine1", commandLabel);
-                    String description = command.getDescription();
-                    try {
-                        description = sender.tl(command.getName() + "CommandDescription");
-                    } catch (MissingResourceException ignored) {}
-                    sender.sendTl("commandHelpLine2", description);
-                    sender.sendTl("commandHelpLine3");
-                    for (Map.Entry<String, String> usage : cmd.getUsageStrings().entrySet()) {
-                        sender.sendTl("commandHelpLineUsage", AdventureUtil.parsed(usage.getKey().replace("<command>", commandLabel)), AdventureUtil.parsed(sender.tl(usage.getValue())));
-                    }
-                } else {
-                    sender.sendMessage(command.getDescription());
-                    sender.sendMessage(command.getUsage().replace("<command>", commandLabel));
-                }
-                if (!ex.getMessage().isEmpty()) {
-                    sender.sendComponent(getAdventureFacet().deserializeMiniMessage(ex.getMessage()));
-                }
-                if (ex.getCause() != null && settings.isDebug()) {
-                    ex.getCause().printStackTrace();
-                }
-                return true;
-            } catch (final Exception ex) {
-                showError(sender, ex, commandLabel);
-                if (settings.isDebug()) {
-                    ex.printStackTrace();
-                }
-                return true;
-            }
-        } catch (final Throwable ex) {
-            LOGGER.log(Level.SEVERE, getAdventureFacet().miniToLegacy(tlLiteral("commandFailed", commandLabel)), ex);
-            return true;
-        }
-    }
-
-    private boolean isEssentialsPlugin(Plugin plugin) {
-        return plugin.getDescription().getMain().contains("com.earth2me.essentials") || plugin.getDescription().getMain().contains("net.essentialsx");
     }
 
     public void cleanupOpenInventories() {
@@ -1070,7 +902,7 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
                     return userMatch;
                 }
             }
-            final User userMatch = getUser(matches.get(0));
+            final User userMatch = getUser(matches.getFirst());
             if (getHidden || canInteractWith(sourceUser, userMatch)) {
                 return userMatch;
             }
@@ -1357,6 +1189,12 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
         return this.getCommand(cmd);
     }
 
+    public void recordCommand(final String commandName) {
+        if (metrics != null) {
+            metrics.markCommand(commandName, true);
+        }
+    }
+
     @Override
     public AdventureFacet getAdventureFacet() {
         return adventureFacet;
@@ -1370,13 +1208,7 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
         } else if (setting.equalsIgnoreCase("csv")) {
             return new LegacyItemDb(this);
         } else {
-            final VersionUtil.BukkitVersion version = VersionUtil.getServerBukkitVersion();
-
-            if (version.isHigherThanOrEqualTo(VersionUtil.v1_13_0_R01)) {
-                return new FlatItemDb(this);
-            } else {
-                return new LegacyItemDb(this);
-            }
+            return new FlatItemDb(this);
         }
     }
 

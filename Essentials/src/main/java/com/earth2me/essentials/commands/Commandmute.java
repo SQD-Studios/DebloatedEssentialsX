@@ -1,43 +1,73 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.OfflinePlayerStub;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.utils.DateUtil;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.TranslatableException;
 import net.ess3.api.events.MuteStatusChangeEvent;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.command.CommandSender;
 
+import java.util.Arrays;
 import java.util.GregorianCalendar;
-import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 
 import static com.earth2me.essentials.I18n.tlLiteral;
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
 
-public class Commandmute extends EssentialsCommand {
-    public Commandmute() {
-        super("mute");
+@Command("mute")
+@Aliases({"emute", "silence", "esilence"})
+@Permission("essentials.mute")
+public class Commandmute {
+    private final Essentials ess;
+
+    public Commandmute(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        final boolean isUnmute = commandLabel.toLowerCase(java.util.Locale.ENGLISH).contains("unmute");
-        boolean nomatch = false;
-        if (args.length < 1) {
-            throw new NotEnoughArgumentsException();
-        }
-        User user;
-        try {
-            user = getPlayer(server, args, 0, true, true);
-        } catch (final PlayerNotFoundException e) {
-            nomatch = true;
-            user = ess.getUser(new OfflinePlayerStub(args[0], ess.getServer()));
-        }
+    @Executes
+    void run(final CommandSender sender) {
+        execute(ess, sender, "", false, "mute");
+    }
 
-        if (isUnmute && !user.getMuted()) {
-            sender.sendTl("playerNotMuted", user.getDisplayName());
-            return;
-        }
+    @Executes
+    void run(final CommandSender sender, @MuteSuggestions @StringArg(GREEDY) final String arguments) {
+        execute(ess, sender, arguments, false, "mute");
+    }
+
+    static void execute(final Essentials essentials, final CommandSender commandSender, final String arguments, final boolean isUnmute, final String commandLabel) {
+        final CommandSource sender = new CommandSource(essentials, commandSender);
+        try {
+            final String[] args = arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+");
+            boolean nomatch = false;
+            if (args.length < 1) {
+                throw new NotEnoughArgumentsException();
+            }
+            User user;
+            try {
+                final User sourceUser = sender.isPlayer() ? essentials.getUser(sender.getPlayer()) : null;
+                user = essentials.matchUser(essentials.getServer(), sourceUser, args[0], true, true);
+            } catch (final PlayerNotFoundException exception) {
+                nomatch = true;
+                user = essentials.getUser(new OfflinePlayerStub(args[0], essentials.getServer()));
+            }
+
+            if (isUnmute && !user.getMuted()) {
+                sender.sendTl("playerNotMuted", user.getDisplayName());
+                return;
+            }
 
         if (!user.getBase().isOnline() && sender.isPlayer()) {
             if (!sender.isAuthorized("essentials.mute.offline")) {
@@ -59,17 +89,17 @@ public class Commandmute extends EssentialsCommand {
             } catch (final Exception e) {
                 muteReason = getFinalArg(args, 1);
             }
-            final long maxMuteLength = ess.getSettings().getMaxMute() * 1000;
-            if (maxMuteLength > 0 && ((muteTimestamp - GregorianCalendar.getInstance().getTimeInMillis()) > maxMuteLength) && sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essentials.mute.unlimited")) {
+            final long maxMuteLength = essentials.getSettings().getMaxMute() * 1000;
+            if (maxMuteLength > 0 && ((muteTimestamp - GregorianCalendar.getInstance().getTimeInMillis()) > maxMuteLength) && sender.isPlayer() && !essentials.getUser(sender.getPlayer()).isAuthorized("essentials.mute.unlimited")) {
                 sender.sendTl("oversizedMute");
-                throw new NoChargeException();
+                return;
             }
         }
 
         final boolean willMute = !isUnmute && ((args.length > 1) || !user.getMuted());
-        final User controller = sender.isPlayer() ? ess.getUser(sender.getPlayer()) : null;
+        final User controller = sender.isPlayer() ? essentials.getUser(sender.getPlayer()) : null;
         final MuteStatusChangeEvent event = new MuteStatusChangeEvent(user, controller, willMute, muteTimestamp, muteReason);
-        ess.getServer().getPluginManager().callEvent(event);
+        essentials.getServer().getPluginManager().callEvent(event);
 
         if (!event.isCancelled()) {
             if (muteReason != null) {
@@ -123,23 +153,46 @@ public class Commandmute extends EssentialsCommand {
                     objects = new Object[]{sender.getSender().getName(), user.getName(), muteTime};
                 }
 
-                ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral(tlKey, objects)));
-                ess.broadcastTl(null, "essentials.mute.notify", tlKey, objects);
+                essentials.getLogger().log(Level.INFO, essentials.getAdventureFacet().miniToLegacy(tlLiteral(tlKey, objects)));
+                essentials.broadcastTl(null, "essentials.mute.notify", tlKey, objects);
             } else {
                 sender.sendTl("unmutedPlayer", user.getDisplayName());
                 user.sendTl("playerUnmuted");
-                ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral("unmuteNotify", sender.getSender().getName(), user.getName())));
-                ess.broadcastTl(null, "essentials.mute.notify", "unmuteNotify", new Object[]{sender.getSender().getName(), user.getName()});
+                essentials.getLogger().log(Level.INFO, essentials.getAdventureFacet().miniToLegacy(tlLiteral("unmuteNotify", sender.getSender().getName(), user.getName())));
+                essentials.broadcastTl(null, "essentials.mute.notify", "unmuteNotify", new Object[]{sender.getSender().getName(), user.getName()});
             }
+        }
+        } catch (final Exception exception) {
+            essentials.showError(sender, exception, commandLabel);
         }
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
+    private static String getFinalArg(final String[] args, final int start) {
+        return start >= args.length ? "" : String.join(" ", Arrays.copyOfRange(args, start, args.length));
+    }
+
+    @CustomSuggestion
+    public @interface MuteSuggestions {
+    }
+
+    @MuteSuggestions
+    public static CompletableFuture<Suggestions> suggestArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = org.bukkit.plugin.java.JavaPlugin.getPlugin(Essentials.class);
+        final CommandSource sender = new CommandSource(essentials, context.getSource().getSender());
+        final String[] args = context.getInput().substring(builder.getStart()).split("\\s+", -1);
         if (args.length == 1) {
-            return getPlayers(sender);
+            for (final User user : essentials.getOnlineUsers()) {
+                if (essentials.canInteractWith(sender, user)) {
+                    builder.suggest(user.getName());
+                }
+            }
         } else {
-            return COMMON_DATE_DIFFS; // Date diff can span multiple words
+            final SuggestionsBuilder dateBuilder = builder.createOffset(builder.getStart() + args[0].length() + 1);
+            for (final String date : new String[] {"1m", "5m", "10m", "1h", "1d"}) {
+                dateBuilder.suggest(date);
+            }
+            return dateBuilder.buildFuture();
         }
+        return builder.buildFuture();
     }
 }

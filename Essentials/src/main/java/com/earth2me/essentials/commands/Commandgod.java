@@ -1,34 +1,52 @@
 package com.earth2me.essentials.commands;
 
-import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.utils.CommonPlaceholders;
 import net.ess3.api.events.GodStatusChangeEvent;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
-public class Commandgod extends EssentialsToggleCommand {
-    public Commandgod() {
-        super("god", "essentials.god.others");
+import static net.strokkur.commands.arguments.StringArgType.WORD;
+
+@Command("god")
+@Aliases({"egod", "godmode", "egodmode", "tgm", "etgm"})
+@Permission("essentials.god")
+public class Commandgod {
+    private static final String OTHERS_PERMISSION = "essentials.god.others";
+    private final Essentials essentials;
+
+    public Commandgod(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        toggleOtherPlayers(server, sender, args);
+    @Executes
+    void toggleSelf(final @net.strokkur.commands.paper.Executor Player player) {
+        ToggleCommandSupport.execute(essentials, player, "god", OTHERS_PERMISSION, null, null, this::togglePlayer);
     }
 
-    @Override
-    protected void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        handleToggleWithArgs(server, user, args);
+    @Executes
+    void toggleArgument(final CommandSender sender, @StringArg(WORD) final String argument) {
+        ToggleCommandSupport.execute(essentials, sender, "god", OTHERS_PERMISSION, argument, null, this::togglePlayer);
     }
 
-    @Override
-    protected void togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
+    @Executes
+    void toggleTargetWithState(final CommandSender sender, @StringArg(WORD) final String target, @StringArg(WORD) final String state) {
+        ToggleCommandSupport.execute(essentials, sender, "god", OTHERS_PERMISSION, target, state, this::togglePlayer);
+    }
+
+    private void togglePlayer(final com.earth2me.essentials.CommandSource sender, final User user, Boolean enabled) {
         if (enabled == null) {
             enabled = !user.isGodModeEnabled();
         }
 
-        final GodStatusChangeEvent godEvent = new GodStatusChangeEvent(user, sender.isPlayer() ? ess.getUser(sender.getPlayer()) : null, enabled);
-        ess.getServer().getPluginManager().callEvent(godEvent);
+        final GodStatusChangeEvent godEvent = new GodStatusChangeEvent(user, sender.isPlayer() ? essentials.getUser(sender.getPlayer()) : null, enabled);
+        essentials.getServer().getPluginManager().callEvent(godEvent);
         if (!godEvent.isCancelled()) {
             user.setGodModeEnabled(enabled);
 

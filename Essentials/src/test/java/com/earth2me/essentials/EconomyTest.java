@@ -1,12 +1,9 @@
 package com.earth2me.essentials;
 
+import com.earth2me.essentials.api.Economy;
 import com.earth2me.essentials.api.NoLoanPermittedException;
 import com.earth2me.essentials.api.UserDoesNotExistException;
-import com.earth2me.essentials.commands.IEssentialsCommand;
-import com.earth2me.essentials.commands.NoChargeException;
-import net.ess3.api.Economy;
 import net.ess3.api.MaxMoneyException;
-import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -107,48 +104,17 @@ public class EconomyTest {
         }
     }
 
-    private void runCommand(final String command, final User user, final String args) throws Exception {
-        runCommand(command, user, args.split("\\s+"));
-    }
-
-    private void runCommand(final String command, final User user, final String[] args) throws Exception {
-        final IEssentialsCommand cmd;
-
-        try {
-            cmd = (IEssentialsCommand) Essentials.class.getClassLoader()
-                .loadClass("com.earth2me.essentials.commands.Command" + command).newInstance();
-            cmd.setEssentials(ess);
-            cmd.run(server, user, command, null, args);
-        } catch (final NoChargeException ignored) {
-        }
-
-    }
-
-    private void runConsoleCommand(final String command, final String args) throws Exception {
-        runConsoleCommand(command, args.split("\\s+"));
-    }
-
-    private void runConsoleCommand(final String command, final String[] args) throws Exception {
-        final IEssentialsCommand cmd;
-
-        final CommandSender sender = server.getConsoleSender();
-
-        try {
-            cmd = (IEssentialsCommand) Essentials.class.getClassLoader()
-                .loadClass("com.earth2me.essentials.commands.Command" + command).newInstance();
-            cmd.setEssentials(ess);
-            cmd.run(server, new CommandSource(ess, sender), command, null, args);
-        } catch (final NoChargeException ignored) {
-        }
-    }
-
     @Test
-    public void testNegativePayCommand() {
+    public void testNegativePayCommand() throws Exception {
         final User user1 = ess.getUser(PLAYERNAME);
+        final User user2 = ess.getUser(PLAYERNAME2);
+        Essentials.TESTING = false;
         try {
-            runCommand("pay", user1, PLAYERNAME2 + " -123");
-        } catch (final Exception e) {
-            Assertions.assertEquals(ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral("payMustBePositive")), e.getMessage());
+            StrokkCommandTestUtil.runCommand("pay", ess, user1.getBase(), new String[] {PLAYERNAME2, "-123"});
+            Assertions.assertEquals(0, user1.getMoney().compareTo(java.math.BigDecimal.ZERO));
+            Assertions.assertEquals(0, user2.getMoney().compareTo(java.math.BigDecimal.ZERO));
+        } finally {
+            Essentials.TESTING = true;
         }
     }
 }

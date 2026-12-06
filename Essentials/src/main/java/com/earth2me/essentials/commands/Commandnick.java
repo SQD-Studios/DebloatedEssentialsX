@@ -1,47 +1,84 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.utils.FormatUtil;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.TranslatableException;
 import net.ess3.api.events.NickChangeEvent;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.Server;
+import org.bukkit.command.CommandSender;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 
-public class Commandnick extends EssentialsLoopCommand {
-    public Commandnick() {
-        super("nick");
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+@Command("nick")
+@Aliases({"enick", "nickname", "enickname"})
+@Permission("essentials.nick")
+public class Commandnick {
+    private final Essentials ess;
+
+    public Commandnick(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 1) {
-            throw new NotEnoughArgumentsException();
-        }
+    @Executes
+    void run(final CommandSender sender) {
+        execute(sender, "");
+    }
 
-        if (args.length > 1 && user.isAuthorized("essentials.nick.others")) {
-            loopOfflinePlayers(server, user.getSource(), false, true, args[0], formatNickname(user, args[1]).split(" "));
-            user.sendTl("nickChanged");
-        } else {
-            updatePlayer(server, user.getSource(), user, formatNickname(user, args[0]).split(" "));
+    @Executes
+    void run(final CommandSender sender, @NickSuggestions @StringArg(GREEDY) final String arguments) {
+        execute(sender, arguments);
+    }
+
+    private void execute(final CommandSender commandSender, final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        try {
+            final String[] args = arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+");
+            if (sender.isPlayer()) {
+                final User user = ess.getUser(sender.getPlayer());
+                if (args.length < 1) {
+                    throw new NotEnoughArgumentsException();
+                }
+
+                if (args.length > 1 && user.isAuthorized("essentials.nick.others")) {
+                    for (final User target : CommandTargetUtil.onlineUsers(ess, sender, args[0])) {
+                        updatePlayer(ess.getServer(), sender, target, formatNickname(user, args[1]).split(" "));
+                    }
+                    user.sendTl("nickChanged");
+                } else {
+                    updatePlayer(ess.getServer(), sender, user, formatNickname(user, args[0]).split(" "));
+                }
+            } else {
+                if (args.length < 2) {
+                    throw new NotEnoughArgumentsException();
+                }
+                for (final User target : CommandTargetUtil.onlineUsers(ess, sender, args[0])) {
+                    updatePlayer(ess.getServer(), sender, target, formatNickname(null, args[1]).split(" "));
+                }
+                sender.sendTl("nickChanged");
+            }
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "nick");
         }
     }
 
-    @Override
-    public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 2) {
-            throw new NotEnoughArgumentsException();
-        }
-        loopOfflinePlayers(server, sender, false, true, args[0], formatNickname(null, args[1]).split(" "));
-        sender.sendTl("nickChanged");
-    }
-
-    @Override
-    protected void updatePlayer(final Server server, final CommandSource sender, final User target, final String[] args) throws NotEnoughArgumentsException {
+    private void updatePlayer(final Server server, final CommandSource sender, final User target, final String[] args) throws NotEnoughArgumentsException {
         final String nick = args[0];
         if ("off".equalsIgnoreCase(nick)) {
             setNickname(server, sender, target, null);
@@ -118,12 +155,23 @@ public class Commandnick extends EssentialsLoopCommand {
         }
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
-        if (args.length == 1 && sender.isAuthorized("essentials.nick.others")) {
-            return getPlayers(sender);
-        } else {
-            return Collections.emptyList();
+    @CustomSuggestion
+    public @interface NickSuggestions {
+    }
+
+    @NickSuggestions
+    public static CompletableFuture<Suggestions> suggestNickArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = org.bukkit.plugin.java.JavaPlugin.getPlugin(Essentials.class);
+        final CommandSource sender = new CommandSource(essentials, context.getSource().getSender());
+        final String current = context.getInput().substring(builder.getStart());
+        if (!current.contains(" ") && (!sender.isPlayer() || sender.isAuthorized("essentials.nick.others"))) {
+            for (final User user : essentials.getOnlineUsers()) {
+                if (essentials.canInteractWith(sender, user)) {
+                    builder.suggest(essentials.getSettings().changeTabCompleteName()
+                        ? FormatUtil.stripFormat(user.getDisplayName()) : user.getName());
+                }
+            }
         }
+        return builder.buildFuture();
     }
 }

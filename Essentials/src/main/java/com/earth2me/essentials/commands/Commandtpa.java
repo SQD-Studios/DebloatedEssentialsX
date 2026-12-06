@@ -1,89 +1,129 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.AsyncTeleport;
+import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.Trade;
 import com.earth2me.essentials.User;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.TranslatableException;
 import net.ess3.api.events.TPARequestEvent;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.paper.Executor;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
-import java.util.Collections;
-import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-public class Commandtpa extends EssentialsCommand {
-    public Commandtpa() {
-        super("tpa");
+import static net.strokkur.commands.arguments.StringArgType.WORD;
+
+@Command("tpa")
+@Aliases({"call", "ecall", "etpa", "tpask", "etpask"})
+@Permission("essentials.tpa")
+public class Commandtpa {
+    private final Essentials essentials;
+
+    public Commandtpa(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 1) {
+    @Executes
+    void requestTeleport(final @Executor Player player, @TpaTargetSuggestions @StringArg(WORD) final String targetName) {
+        essentials.recordCommand("tpa");
+        final User user = essentials.getUser(player);
+        final CommandSource sender = new CommandSource(essentials, player);
+        try {
+            final User target = essentials.matchUser(essentials.getServer(), user, targetName, user.canInteractVanished(), false);
+            requestTeleport(sender, user, target);
+        } catch (final Exception exception) {
+            essentials.showError(sender, exception, "tpa");
+        }
+    }
+
+    private void requestTeleport(final CommandSource sender, final User user, final User target) throws Exception {
+        if (user.getName().equalsIgnoreCase(target.getName())) {
             throw new NotEnoughArgumentsException();
         }
-
-        final User player = getPlayer(server, user, args, 0);
-        if (user.getName().equalsIgnoreCase(player.getName())) {
-            throw new NotEnoughArgumentsException();
+        if (!target.isAuthorized("essentials.tpaccept")) {
+            throw new TranslatableException("teleportNoAcceptPermission", target.getDisplayName());
         }
-        if (!player.isAuthorized("essentials.tpaccept")) {
-            throw new TranslatableException("teleportNoAcceptPermission", player.getDisplayName());
+        if (!target.isTeleportEnabled()) {
+            throw new TranslatableException("teleportDisabled", target.getDisplayName());
         }
-        if (!player.isTeleportEnabled()) {
-            throw new TranslatableException("teleportDisabled", player.getDisplayName());
+        if (user.getWorld() != target.getWorld() && essentials.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essentials.worlds." + target.getWorld().getName())) {
+            throw new TranslatableException("noPerm", "essentials.worlds." + target.getWorld().getName());
         }
-        if (user.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essentials.worlds." + player.getWorld().getName())) {
-            throw new TranslatableException("noPerm", "essentials.worlds." + player.getWorld().getName());
+        if (target.hasOutstandingTpaRequest(user.getName(), false)) {
+            throw new TranslatableException("requestSentAlready", target.getDisplayName());
         }
 
-        // Don't let sender request teleport twice to the same player.
-        if (player.hasOutstandingTpaRequest(user.getName(), false)) {
-            throw new TranslatableException("requestSentAlready", player.getDisplayName());
-        }
-
-        if (player.isAutoTeleportEnabled() && !player.isIgnoredPlayer(user)) {
-            final Trade charge = new Trade(this.getName(), ess);
+        if (target.isAutoTeleportEnabled() && !target.isIgnoredPlayer(user)) {
+            final Trade charge = new Trade("tpa", essentials);
             final AsyncTeleport teleport = user.getAsyncTeleport();
             teleport.setTpType(AsyncTeleport.TeleportType.TPA);
-            final CompletableFuture<Boolean> future = getNewExceptionFuture(user.getSource(), commandLabel);
-            teleport.teleport(player.getBase(), charge, PlayerTeleportEvent.TeleportCause.COMMAND, future);
+            final CompletableFuture<Boolean> future = exceptionFuture(sender);
+            teleport.teleport(target.getBase(), charge, PlayerTeleportEvent.TeleportCause.COMMAND, future);
             future.thenAccept(success -> {
                 if (success) {
-                    player.sendTl("requestAcceptedAuto", user.getDisplayName());
-                    user.sendTl("requestAcceptedFromAuto", player.getDisplayName());
+                    target.sendTl("requestAcceptedAuto", user.getDisplayName());
+                    user.sendTl("requestAcceptedFromAuto", target.getDisplayName());
                 }
             });
-            throw new NoChargeException();
+            return;
         }
 
-        if (!player.isIgnoredPlayer(user)) {
-            final TPARequestEvent tpaEvent = new TPARequestEvent(user.getSource(), player, false);
-            ess.getServer().getPluginManager().callEvent(tpaEvent);
+        if (!target.isIgnoredPlayer(user)) {
+            final TPARequestEvent tpaEvent = new TPARequestEvent(user.getSource(), target, false);
+            essentials.getServer().getPluginManager().callEvent(tpaEvent);
             if (tpaEvent.isCancelled()) {
-                throw new TranslatableException("teleportRequestCancelled", player.getDisplayName());
+                throw new TranslatableException("teleportRequestCancelled", target.getDisplayName());
             }
-            player.requestTeleport(user, false);
-            player.sendTl("teleportRequest", user.getDisplayName());
-            player.sendTl("typeTpaccept");
-            player.sendTl("typeTpdeny");
-            if (ess.getSettings().getTpaAcceptCancellation() != 0) {
-                player.sendTl("teleportRequestTimeoutInfo", ess.getSettings().getTpaAcceptCancellation());
+            target.requestTeleport(user, false);
+            target.sendTl("teleportRequest", user.getDisplayName());
+            target.sendTl("typeTpaccept");
+            target.sendTl("typeTpdeny");
+            if (essentials.getSettings().getTpaAcceptCancellation() != 0) {
+                target.sendTl("teleportRequestTimeoutInfo", essentials.getSettings().getTpaAcceptCancellation());
             }
         }
 
-        user.sendTl("requestSent", player.getDisplayName());
+        user.sendTl("requestSent", target.getDisplayName());
         if (user.isAuthorized("essentials.tpacancel")) {
             user.sendTl("typeTpacancel");
         }
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            return getPlayers(user);
-        } else {
-            return Collections.emptyList();
+    private CompletableFuture<Boolean> exceptionFuture(final CommandSource sender) {
+        final CompletableFuture<Boolean> future = new CompletableFuture<>();
+        future.exceptionally(exception -> {
+            essentials.showError(sender, exception, "tpa");
+            return false;
+        });
+        return future;
+    }
+
+    @CustomSuggestion
+    public @interface TpaTargetSuggestions {
+    }
+
+    @TpaTargetSuggestions
+    public static CompletableFuture<Suggestions> suggestTargets(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final CommandSender sender = context.getSource().getSender();
+        for (final Player player : Bukkit.getOnlinePlayers()) {
+            if (!(sender instanceof Player sourcePlayer) || sourcePlayer.canSee(player)) {
+                builder.suggest(player.getName());
+            }
         }
+        return builder.buildFuture();
     }
 }

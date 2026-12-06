@@ -3,24 +3,25 @@ import org.apache.tools.ant.filters.ReplaceTokens
 plugins {
     id("java")
     id("net.kyori.indra")
-    id("net.kyori.indra.checkstyle")
     id("net.kyori.indra.publishing")
 }
 
 val baseExtension = extensions.create<EssentialsBaseExtension>("essentials", project)
 
-val checkstyleVersion = "8.36.2"
-val paperVersion = "26.3-pre-2.build.0-alpha"
-val paperTestVersion = "1.21.8-R0.1-SNAPSHOT"
+val paperVersion = "26.3.build.+"
+val paperTestVersion = "26.3.build.252-stable"
 val junit5Version = "5.12.2"
 val junitPlatformVersion = "1.12.2"
 val mockitoVersion = "5.18.0"
+
+val mockitoAgent = configurations.create("mockitoAgent")
 
 dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter:${junit5Version}")
     testImplementation("org.junit.platform:junit-platform-launcher:${junitPlatformVersion}")
     testImplementation("org.mockito:mockito-core:${mockitoVersion}")
-    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v1.21:4.76.1") {
+    mockitoAgent("org.mockito:mockito-core:${mockitoVersion}") { isTransitive = false }
+    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.130.1") {
         exclude(module = "paper-api")
         exclude(module = "spigot-api")
     }
@@ -30,6 +31,16 @@ dependencies {
             because("Bukkit API ships old versions, Configurate requires modern versions")
         }
     }
+}
+
+
+abstract class MockitoAgentProvider : CommandLineArgumentProvider {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val agentJar: ConfigurableFileCollection
+
+    override fun asArguments(): Iterable<String> =
+        listOf("-javaagent:${agentJar.asPath}")
 }
 
 tasks.test {
@@ -43,6 +54,10 @@ tasks.test {
         testTmp.mkdirs()
     }
     systemProperty("java.io.tmpdir", testTmp.absolutePath)
+
+    jvmArgumentProviders.add(objects.newInstance<MockitoAgentProvider>().apply {
+        agentJar.from(mockitoAgent)
+    })
 }
 
 afterEvaluate {
@@ -56,7 +71,7 @@ afterEvaluate {
             testCompileClasspath {
                 resolutionStrategy {
                     dependencySubstitution {
-                        substitute( module("io.papermc.paper:paper-api"))
+                        substitute(module("io.papermc.paper:paper-api"))
                             .using(module("io.papermc.paper:paper-api:$paperTestVersion"))
                     }
                 }
@@ -64,7 +79,7 @@ afterEvaluate {
             testRuntimeClasspath {
                 resolutionStrategy {
                     dependencySubstitution {
-                        substitute( module("io.papermc.paper:paper-api"))
+                        substitute(module("io.papermc.paper:paper-api"))
                             .using(module("io.papermc.paper:paper-api:$paperTestVersion"))
                     }
                 }
@@ -140,41 +155,11 @@ configurations.configureEach {
 }
 
 indra {
-    checkstyle(checkstyleVersion)
-
-    github("EssentialsX", "Essentials")
+    github("SQD-Studios", "DebloatedEssentialsX")
     gpl3OnlyLicense()
 
-    publishReleasesTo("essx", "https://repo.essentialsx.net/releases/")
-    publishSnapshotsTo("essx", "https://repo.essentialsx.net/snapshots/")
-
-    configurePublications {
-        pom {
-            description.set("The essential plugin suite for Minecraft servers.")
-            url.set("https://essentialsx.net")
-            developers {
-                developer {
-                    id.set("mdcfe")
-                    name.set("MD")
-                    email.set("md@n3fs.co.uk")
-                }
-                developer {
-                    id.set("pop4959")
-                }
-                developer {
-                    id.set("JRoy")
-                    name.set("Josh Roy")
-                }
-            }
-            ciManagement {
-                system.set("Jenkins")
-                url.set("https://ci.ender.zone/job/EssentialsX")
-            }
-        }
-    }
-
     javaVersions {
-        target(8)
+        target(25)
         minimumToolchain(25)
         // Don't enforce running tests on Java 8; we only care about the release for compiling, not running tests
         strictVersions(false)

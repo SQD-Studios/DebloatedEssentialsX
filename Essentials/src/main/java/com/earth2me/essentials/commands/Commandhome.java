@@ -1,31 +1,72 @@
 package com.earth2me.essentials.commands;
 
+import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.OfflinePlayerStub;
 import com.earth2me.essentials.Trade;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.adventure.AdventureUtil;
 import com.earth2me.essentials.utils.StringUtil;
-import io.papermc.lib.PaperLib;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.TranslatableException;
 import net.ess3.api.events.UserTeleportHomeEvent;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.Location;
 import org.bukkit.Server;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
-public class Commandhome extends EssentialsCommand {
-    public Commandhome() {
-        super("home");
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+@Command("home")
+@Aliases({"ehome", "homes", "ehomes"})
+@Permission("essentials.home")
+public class Commandhome {
+    private final Essentials ess;
+
+    public Commandhome(final Essentials essentials) {
+        ess = essentials;
+    }
+
+    @Executes
+    void run(final CommandSender sender) {
+        execute(sender, "");
+    }
+
+    @Executes
+    void run(final CommandSender sender, @HomeSuggestions @StringArg(GREEDY) final String arguments) {
+        execute(sender, arguments);
+    }
+
+    private void execute(final CommandSender commandSender, final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        if (!sender.isPlayer()) {
+            ess.showError(sender, new TranslatableException("onlyPlayers", "home"), "home");
+            return;
+        }
+        try {
+            runPlayer(ess.getServer(), ess.getUser(sender.getPlayer()), arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+"));
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "home");
+        }
     }
 
     // This method contains an undocumented translation parameters #EasterEgg
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        final Trade charge = new Trade(this.getName(), ess);
+    private void runPlayer(final Server server, final User user, final String[] args) throws Exception {
+        final Trade charge = new Trade("home", ess);
         User player = user;
         String homeName = "";
         final String[] nameParts;
@@ -34,7 +75,7 @@ public class Commandhome extends EssentialsCommand {
             if (nameParts[0].length() == args[0].length() || !user.isAuthorized("essentials.home.others")) {
                 homeName = nameParts[0];
             } else {
-                player = getPlayer(server, nameParts, 0, true, true);
+                player = ess.matchUser(server, user, nameParts[0], true, true);
                 if (nameParts.length > 1) {
                     homeName = nameParts[1];
                 }
@@ -48,8 +89,17 @@ public class Commandhome extends EssentialsCommand {
                 if (!player.getBase().isOnline() || player.getBase() instanceof OfflinePlayerStub) {
                     throw new TranslatableException("bedOffline");
                 }
-                PaperLib.getBedSpawnLocationAsync(player.getBase(), true).thenAccept(location -> {
-                    final CompletableFuture<Boolean> future = getNewExceptionFuture(user.getSource(), commandLabel);
+                final Player bedPlayer = player.getBase();
+                final Location bedLocation = bedPlayer.getPotentialBedLocation();
+                final CompletableFuture<Location> bedSpawnLocation;
+                if (bedLocation == null || bedLocation.getWorld() == null) {
+                    bedSpawnLocation = CompletableFuture.completedFuture(null);
+                } else {
+                    bedSpawnLocation = bedLocation.getWorld().getChunkAtAsync(bedLocation.getBlockX() >> 4, bedLocation.getBlockZ() >> 4, false, true)
+                            .thenApply(chunk -> bedPlayer.getBedSpawnLocation());
+                }
+                bedSpawnLocation.thenAccept(location -> {
+                    final CompletableFuture<Boolean> future = exceptionFuture(user.getSource());
                     if (location != null) {
                         final UserTeleportHomeEvent event = new UserTeleportHomeEvent(user, "bed", location, UserTeleportHomeEvent.HomeType.BED);
                         server.getPluginManager().callEvent(event);
@@ -63,15 +113,23 @@ public class Commandhome extends EssentialsCommand {
                         });
                         user.getAsyncTeleport().teleport(location, charge, TeleportCause.COMMAND, future);
                     } else {
-                        showError(user.getBase(), new TranslatableException("bedMissing"), commandLabel);
+                        ess.showError(user.getSource(), new TranslatableException("bedMissing"), "home");
                     }
                 });
-                throw new NoChargeException();
+                return;
             }
-            goHome(user, player, homeName.toLowerCase(Locale.ENGLISH), charge, getNewExceptionFuture(user.getSource(), commandLabel));
+            goHome(user, player, homeName.toLowerCase(Locale.ENGLISH), charge, exceptionFuture(user.getSource()));
         } catch (final NotEnoughArgumentsException e) {
             final User finalPlayer = player;
             final CompletableFuture<Location> message = new CompletableFuture<>();
+            final Player bedPlayer = finalPlayer.getBase();
+            final Location bedLocation = bedPlayer.getPotentialBedLocation();
+            if (bedLocation == null || bedLocation.getWorld() == null) {
+                message.complete(null);
+            } else {
+                bedLocation.getWorld().getChunkAtAsync(bedLocation.getBlockX() >> 4, bedLocation.getBlockZ() >> 4, false, true)
+                        .thenAccept(chunk -> message.complete(bedPlayer.getBedSpawnLocation()));
+            }
             message.thenAccept(bed -> {
                 final List<String> homes = finalPlayer.getHomes();
                 if (homes.isEmpty() && finalPlayer.equals(user)) {
@@ -81,21 +139,21 @@ public class Commandhome extends EssentialsCommand {
                         server.getPluginManager().callEvent(event);
                         if (!event.isCancelled()) {
                             if (useBed) {
-                                user.getAsyncTeleport().respawn(charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+                                user.getAsyncTeleport().respawn(charge, TeleportCause.COMMAND, exceptionFuture(user.getSource()));
                             } else {
-                                user.getAsyncTeleport().teleport(finalPlayer.getWorld().getSpawnLocation(), charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+                                user.getAsyncTeleport().teleport(finalPlayer.getWorld().getSpawnLocation(), charge, TeleportCause.COMMAND, exceptionFuture(user.getSource()));
                             }
                         }
                     } else {
-                        showError(user.getBase(), new TranslatableException("noHomeSetPlayer"), commandLabel);
+                        ess.showError(user.getSource(), new TranslatableException("noHomeSetPlayer"), "home");
                     }
                 } else if (homes.isEmpty() || !finalPlayer.hasValidHomes()) {
-                    showError(user.getBase(), new TranslatableException("noHomeSetPlayer"), commandLabel);
+                    ess.showError(user.getSource(), new TranslatableException("noHomeSetPlayer"), "home");
                 } else if (homes.size() == 1 && finalPlayer.equals(user)) {
                     try {
-                        goHome(user, finalPlayer, homes.get(0), charge, getNewExceptionFuture(user.getSource(), commandLabel));
+                        goHome(user, finalPlayer, homes.get(0), charge, exceptionFuture(user.getSource()));
                     } catch (final Exception exception) {
-                        showError(user.getBase(), exception, commandLabel);
+                        ess.showError(user.getSource(), exception, "home");
                     }
                 } else {
                     final int count = homes.size();
@@ -113,9 +171,16 @@ public class Commandhome extends EssentialsCommand {
                 message.complete(null);
                 return;
             }
-            PaperLib.getBedSpawnLocationAsync(player.getBase(), true).thenAccept(message::complete);
         }
-        throw new NoChargeException();
+    }
+
+    private CompletableFuture<Boolean> exceptionFuture(final CommandSource sender) {
+        final CompletableFuture<Boolean> future = new CompletableFuture<>();
+        future.exceptionally(exception -> {
+            ess.showError(sender, exception, "home");
+            return false;
+        });
+        return future;
     }
 
     private String getHomeLimit(final User player) {
@@ -151,36 +216,46 @@ public class Commandhome extends EssentialsCommand {
         }
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
-        final boolean canVisitOthers = user.isAuthorized("essentials.home.others");
-        final boolean canVisitBed = user.isAuthorized("essentials.home.bed");
-        if (args.length == 1) {
-            final List<String> homes = user.getHomes();
-            if (canVisitBed) {
-                homes.add("bed");
-            }
-            if (canVisitOthers) {
-                final int sepIndex = args[0].indexOf(':');
-                if (sepIndex < 0) {
-                    getPlayers(user).forEach(player -> homes.add(player + ":"));
-                } else {
-                    final String namePart = args[0].substring(0, sepIndex);
-                    final User otherUser;
-                    try {
-                        otherUser = getPlayer(server, new String[] {namePart}, 0, true, true);
-                    } catch (final Exception ex) {
-                        return homes;
-                    }
-                    otherUser.getHomes().forEach(home -> homes.add(namePart + ":" + home));
-                    if (canVisitBed) {
-                        homes.add(namePart + ":bed");
+    @CustomSuggestion
+    public @interface HomeSuggestions {
+    }
+
+    @HomeSuggestions
+    public static CompletableFuture<Suggestions> suggestArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = org.bukkit.plugin.java.JavaPlugin.getPlugin(Essentials.class);
+        final CommandSource sender = new CommandSource(essentials, context.getSource().getSender());
+        if (!sender.isPlayer()) {
+            return builder.buildFuture();
+        }
+        final User user = essentials.getUser(sender.getPlayer());
+        final String input = context.getInput().substring(builder.getStart());
+        final List<String> homes = user.getHomes();
+        if (user.isAuthorized("essentials.home.bed")) {
+            homes.add("bed");
+        }
+        if (user.isAuthorized("essentials.home.others")) {
+            final int separator = input.indexOf(':');
+            if (separator < 0) {
+                for (final User onlineUser : essentials.getOnlineUsers()) {
+                    if (essentials.canInteractWith(sender, onlineUser)) {
+                        builder.suggest(onlineUser.getName() + ":");
                     }
                 }
+            } else {
+                final String targetName = input.substring(0, separator);
+                try {
+                    final User target = essentials.matchUser(essentials.getServer(), user, targetName, true, true);
+                    for (final String home : target.getHomes()) {
+                        builder.suggest(targetName + ":" + home);
+                    }
+                    if (user.isAuthorized("essentials.home.bed")) {
+                        builder.suggest(targetName + ":bed");
+                    }
+                } catch (final Exception ignored) {
+                }
             }
-            return homes;
-        } else {
-            return Collections.emptyList();
         }
+        homes.forEach(builder::suggest);
+        return builder.buildFuture();
     }
 }

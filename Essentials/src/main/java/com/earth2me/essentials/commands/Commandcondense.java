@@ -1,65 +1,98 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.ChargeException;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.Trade;
 import com.earth2me.essentials.Trade.OverflowType;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.craftbukkit.Inventories;
-import com.earth2me.essentials.utils.VersionUtil;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.MaxMoneyException;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.paper.Executor;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.Material;
-import org.bukkit.Server;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.ShapelessRecipe;
+import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
-public class Commandcondense extends EssentialsCommand {
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+@Command("condense")
+@Aliases({"econdense", "compact", "ecompact", "blocks", "eblocks", "toblocks", "etoblocks"})
+@Permission("essentials.condense")
+public class Commandcondense {
     private final Map<ItemStack, SimpleRecipe> condenseList = new HashMap<>();
+    private final Essentials essentials;
 
-    public Commandcondense() {
-        super("condense");
+    public Commandcondense(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        List<ItemStack> is = new ArrayList<>();
+    @Executes
+    void run(final @Executor Player player) {
+        condense(player, null);
+    }
 
-        boolean validateReverse = false;
-        if (args.length > 0) {
-            is = ess.getItemDb().getMatching(user, args);
-        } else {
-            for (final ItemStack stack : Inventories.getInventory(user.getBase(), false)) {
-                if (stack == null || stack.getType() == Material.AIR) {
-                    continue;
+    @Executes
+    void run(final @Executor Player player, @ItemSuggestions @StringArg(GREEDY) final String itemArguments) {
+        condense(player, itemArguments);
+    }
+
+    private void condense(final Player player, final String itemArguments) {
+        essentials.recordCommand("condense");
+        final User user = essentials.getUser(player);
+        try {
+            final List<ItemStack> items = new ArrayList<>();
+            boolean validateReverse = false;
+            if (itemArguments != null) {
+                items.addAll(essentials.getItemDb().getMatching(user, itemArguments.split("\\s+")));
+            } else {
+                for (final ItemStack stack : Inventories.getInventory(user.getBase(), false)) {
+                    if (stack != null && stack.getType() != Material.AIR) {
+                        items.add(stack);
+                    }
                 }
-                is.add(stack);
+                validateReverse = true;
             }
-            validateReverse = true;
-        }
 
-        boolean didConvert = false;
-        for (final ItemStack itemStack : is) {
-            if (condenseStack(user, itemStack, validateReverse)) {
-                didConvert = true;
+            boolean didConvert = false;
+            for (final ItemStack itemStack : items) {
+                if (condenseStack(user, itemStack, validateReverse)) {
+                    didConvert = true;
+                }
             }
-        }
-        user.getBase().updateInventory();
+            user.getBase().updateInventory();
 
-        if (didConvert) {
-            user.sendTl("itemsConverted");
-        } else {
-            user.sendTl("itemsNotConverted");
-            throw new NoChargeException();
+            if (didConvert) {
+                user.sendTl("itemsConverted");
+            } else {
+                user.sendTl("itemsNotConverted");
+                throw new NoChargeException();
+            }
+        } catch (final NoChargeException ignored) {
+            // The feedback has already been sent to the user.
+        } catch (final Exception exception) {
+            essentials.showError(user.getSource(), exception, "condense");
         }
     }
 
@@ -71,7 +104,7 @@ public class Commandcondense extends EssentialsCommand {
 
             if (validateReverse) {
                 boolean pass = false;
-                for (final Recipe revRecipe : ess.getServer().getRecipesFor(input)) {
+                for (final Recipe revRecipe : essentials.getServer().getRecipesFor(input)) {
                     if (getStackOnRecipeMatch(revRecipe, result) != null) {
                         pass = true;
                         break;
@@ -96,8 +129,8 @@ public class Commandcondense extends EssentialsCommand {
             if (amount > 0) {
                 input.setAmount(amount);
                 result.setAmount(output);
-                final Trade remove = new Trade(input, ess);
-                final Trade add = new Trade(result, ess);
+                final Trade remove = new Trade(input, essentials);
+                final Trade add = new Trade(result, essentials);
                 remove.charge(user);
                 add.pay(user, OverflowType.DROP);
                 return true;
@@ -111,7 +144,7 @@ public class Commandcondense extends EssentialsCommand {
             return condenseList.get(stack);
         }
 
-        final Iterator<Recipe> intr = ess.getServer().recipeIterator();
+        final Iterator<Recipe> intr = essentials.getServer().recipeIterator();
         final List<SimpleRecipe> bestRecipes = new ArrayList<>();
         while (intr.hasNext()) {
             final Recipe recipe = intr.next();
@@ -161,9 +194,6 @@ public class Commandcondense extends EssentialsCommand {
                 iter.remove();
                 continue;
             }
-            if (VersionUtil.PRE_FLATTENING && inputSlot.getDurability() == Short.MAX_VALUE) {
-                inputSlot.setDurability((short) 0);
-            }
             if (!inputSlot.isSimilar(stack)) {
                 match = false;
             }
@@ -175,13 +205,18 @@ public class Commandcondense extends EssentialsCommand {
         return null;
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            return getMatchingItems(args[0]);
-        } else {
-            return Collections.emptyList();
+    @CustomSuggestion
+    public @interface ItemSuggestions {
+    }
+
+    @ItemSuggestions
+    public static CompletableFuture<Suggestions> suggestItems(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = JavaPlugin.getPlugin(Essentials.class);
+        builder.suggest("hand").suggest("inventory").suggest("blocks");
+        if (!builder.getRemaining().isEmpty()) {
+            essentials.getItemDb().listNames().forEach(builder::suggest);
         }
+        return builder.buildFuture();
     }
 
     private static final class SimpleRecipe implements Recipe {

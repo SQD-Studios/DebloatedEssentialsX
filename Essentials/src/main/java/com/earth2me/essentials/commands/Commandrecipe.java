@@ -1,28 +1,40 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.adventure.AdventureUtil;
 import com.earth2me.essentials.craftbukkit.Inventories;
 import com.earth2me.essentials.utils.EnumUtil;
 import com.earth2me.essentials.utils.NumberUtil;
-import com.earth2me.essentials.utils.VersionUtil;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.TranslatableException;
 import net.ess3.provider.InventoryViewProvider;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Server;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.FurnaceRecipe;
-import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.ShapelessRecipe;
 import org.bukkit.inventory.TransmuteRecipe;
+import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -30,109 +42,143 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
-public class Commandrecipe extends EssentialsCommand {
+import static net.strokkur.commands.arguments.StringArgType.WORD;
+
+@Command("recipe")
+@Aliases({"formula", "eformula", "method", "emethod", "erecipe", "recipes", "erecipes"})
+@Permission("essentials.recipe")
+public class Commandrecipe {
     private static final Material FIREWORK_ROCKET = EnumUtil.getMaterial("FIREWORK_ROCKET", "FIREWORK");
     private static final Material FIREWORK_STAR = EnumUtil.getMaterial("FIREWORK_STAR", "FIREWORK_CHARGE");
     private static final Material GUNPOWDER = EnumUtil.getMaterial("GUNPOWDER", "SULPHUR");
     private final boolean unsupported;
+    private final Essentials ess;
 
-    public Commandrecipe() {
-        super("recipe");
+    public Commandrecipe(final Essentials essentials) {
+        this.ess = essentials;
         // On versions at or above 1.12, we need recipe book API
         boolean unsupported = false;
-        if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_12_0_R01)) {
-            try {
-                Class.forName("com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent");
-            } catch (final ClassNotFoundException e) {
-                unsupported = true;
-            }
+        try {
+            Class.forName("com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent");
+        } catch (final ClassNotFoundException e) {
+            unsupported = true;
         }
         this.unsupported = unsupported;
     }
 
-    @Override
-    public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (unsupported) {
-            sender.sendTl("unsupportedFeature");
-            return;
-        }
+    @Executes
+    void run(final CommandSender sender) {
+        execute(sender, null, null);
+    }
 
-        if (args.length < 1) {
-            throw new NotEnoughArgumentsException();
-        }
+    @Executes
+    void run(final CommandSender sender, @ItemSuggestions @StringArg(WORD) final String item) {
+        execute(sender, item, null);
+    }
 
-        final ItemStack itemType;
+    @Executes
+    void run(final CommandSender sender, @ItemSuggestions @StringArg(WORD) final String item, @StringArg(WORD) final String recipeIndex) {
+        execute(sender, item, recipeIndex);
+    }
 
-        if (args[0].equalsIgnoreCase("hand")) {
-            if (!sender.isPlayer()) {
-                throw new TranslatableException("consoleCannotUseCommand");
+    private void execute(final CommandSender commandSender, final String item, final String recipeIndex) {
+        ess.recordCommand("recipe");
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        try {
+            if (unsupported) {
+                sender.sendTl("unsupportedFeature");
+                return;
             }
 
-            itemType = Inventories.getItemInHand(sender.getPlayer());
-        } else {
-            itemType = ess.getItemDb().get(args[0]);
-        }
-
-        int recipeNo = 0;
-
-        if (args.length > 1) {
-            if (NumberUtil.isInt(args[1])) {
-                recipeNo = Integer.parseInt(args[1]) - 1;
-            } else {
-                throw new TranslatableException("invalidNumber");
+            if (item == null) {
+                throw new NotEnoughArgumentsException();
             }
-        }
 
-        final List<Recipe> bukkitRecipes = ess.getServer().getRecipesFor(itemType);
-        if (bukkitRecipes.isEmpty()) {
-            throw new TranslatableException("recipeNone", getMaterialName(sender, itemType));
-        }
+            final ItemStack itemType;
 
-        final List<Recipe> recipes = new ArrayList<>();
-        for (Recipe recipe : bukkitRecipes) {
-            if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_21_3_R01) && recipe instanceof TransmuteRecipe) {
-                final TransmuteRecipe transmuteRecipe = (TransmuteRecipe) recipe;
-
-                for (ItemStack inputChoice : toChoices(transmuteRecipe.getInput())) {
-                    for (ItemStack materialChoice : toChoices(transmuteRecipe.getMaterial())) {
-                        final ShapelessRecipe shapelessRecipe = new ShapelessRecipe(new NamespacedKey(ess, "transmute"), itemType);
-                        shapelessRecipe.addIngredient(inputChoice);
-                        shapelessRecipe.addIngredient(materialChoice);
-                        recipes.add(shapelessRecipe);
-                    }
+            if (item.equalsIgnoreCase("hand")) {
+                if (!(commandSender instanceof Player player)) {
+                    throw new TranslatableException("consoleCannotUseCommand");
                 }
+
+                itemType = Inventories.getItemInHand(player);
             } else {
-                recipes.add(recipe);
+                itemType = ess.getItemDb().get(item);
             }
-        }
 
-        if (recipeNo < 0 || recipeNo >= recipes.size()) {
-            throw new TranslatableException("recipeBadIndex");
-        }
+            int recipeNo = 0;
 
-        final Recipe selectedRecipe = recipes.get(recipeNo);
-        sender.sendTl("recipe", getMaterialName(sender, itemType), recipeNo + 1, recipes.size());
-
-        if (selectedRecipe instanceof FurnaceRecipe) {
-            furnaceRecipe(sender, (FurnaceRecipe) selectedRecipe);
-        } else if (selectedRecipe instanceof ShapedRecipe) {
-            shapedRecipe(sender, (ShapedRecipe) selectedRecipe, sender.isPlayer());
-        } else if (selectedRecipe instanceof ShapelessRecipe) {
-            if (recipes.size() == 1 && itemType.getType() == FIREWORK_ROCKET) {
-                final ShapelessRecipe shapelessRecipe = new ShapelessRecipe(itemType);
-                shapelessRecipe.addIngredient(GUNPOWDER);
-                shapelessRecipe.addIngredient(Material.PAPER);
-                shapelessRecipe.addIngredient(FIREWORK_STAR);
-                shapelessRecipe(sender, shapelessRecipe, sender.isPlayer());
-            } else {
-                shapelessRecipe(sender, (ShapelessRecipe) selectedRecipe, sender.isPlayer());
+            if (recipeIndex != null) {
+                if (NumberUtil.isInt(recipeIndex)) {
+                    recipeNo = Integer.parseInt(recipeIndex) - 1;
+                } else {
+                    throw new TranslatableException("invalidNumber");
+                }
             }
-        }
 
-        if (recipes.size() > 1 && args.length == 1) {
-            sender.sendTl("recipeMore", commandLabel, args[0], getMaterialName(sender, itemType));
+            final List<Recipe> bukkitRecipes = ess.getServer().getRecipesFor(itemType);
+            if (bukkitRecipes.isEmpty()) {
+                throw new TranslatableException("recipeNone", getMaterialName(sender, itemType));
+            }
+
+            final List<Recipe> recipes = new ArrayList<>();
+            for (Recipe recipe : bukkitRecipes) {
+                if (recipe instanceof TransmuteRecipe transmuteRecipe) {
+                    for (ItemStack inputChoice : toChoices(transmuteRecipe.getInput())) {
+                        for (ItemStack materialChoice : toChoices(transmuteRecipe.getMaterial())) {
+                            final ShapelessRecipe shapelessRecipe = new ShapelessRecipe(new NamespacedKey(ess, "transmute"), itemType);
+                            shapelessRecipe.addIngredient(inputChoice);
+                            shapelessRecipe.addIngredient(materialChoice);
+                            recipes.add(shapelessRecipe);
+                        }
+                    }
+                } else {
+                    recipes.add(recipe);
+                }
+            }
+
+            if (recipeNo < 0 || recipeNo >= recipes.size()) {
+                throw new TranslatableException("recipeBadIndex");
+            }
+
+            final Recipe selectedRecipe = recipes.get(recipeNo);
+            sender.sendTl("recipe", getMaterialName(sender, itemType), recipeNo + 1, recipes.size());
+
+            if (selectedRecipe instanceof FurnaceRecipe) {
+                furnaceRecipe(sender, (FurnaceRecipe) selectedRecipe);
+            } else if (selectedRecipe instanceof ShapedRecipe) {
+                shapedRecipe(sender, (ShapedRecipe) selectedRecipe, sender.isPlayer());
+            } else if (selectedRecipe instanceof ShapelessRecipe) {
+                if (recipes.size() == 1 && itemType.getType() == FIREWORK_ROCKET) {
+                    final ShapelessRecipe shapelessRecipe = new ShapelessRecipe(itemType);
+                    shapelessRecipe.addIngredient(GUNPOWDER);
+                    shapelessRecipe.addIngredient(Material.PAPER);
+                    shapelessRecipe.addIngredient(FIREWORK_STAR);
+                    shapelessRecipe(sender, shapelessRecipe, sender.isPlayer());
+                } else {
+                    shapelessRecipe(sender, (ShapelessRecipe) selectedRecipe, sender.isPlayer());
+                }
+            }
+
+            if (recipes.size() > 1 && recipeIndex == null) {
+                sender.sendTl("recipeMore", "recipe", item, getMaterialName(sender, itemType));
+            }
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "recipe");
         }
+    }
+
+    @CustomSuggestion
+    public @interface ItemSuggestions {
+    }
+
+    @ItemSuggestions
+    public static CompletableFuture<Suggestions> suggestItems(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = JavaPlugin.getPlugin(Essentials.class);
+        essentials.getItemDb().listNames().forEach(builder::suggest);
+        return builder.buildFuture();
     }
 
     private List<ItemStack> toChoices(final RecipeChoice choice) {
@@ -174,9 +220,6 @@ public class Commandrecipe extends EssentialsCommand {
                     final ItemStack item = ingredientMap.get(recipeShape[j].toCharArray()[k]);
                     if (item == null) {
                         continue;
-                    }
-                    if (VersionUtil.PRE_FLATTENING && item.getDurability() == Short.MAX_VALUE) {
-                        item.setDurability((short) 0);
                     }
                     topInventory.setItem(j * 3 + k + 1, item);
                 }
@@ -232,9 +275,6 @@ public class Commandrecipe extends EssentialsCommand {
             }
             for (int i = 0; i < ingredients.size(); i++) {
                 final ItemStack item = ingredients.get(i);
-                if (VersionUtil.PRE_FLATTENING && item.getDurability() == Short.MAX_VALUE) {
-                    item.setDurability((short) 0);
-                }
                 ess.provider(InventoryViewProvider.class).setItem(view, i + 1, item);
             }
 
@@ -276,12 +316,4 @@ public class Commandrecipe extends EssentialsCommand {
         return type.toString().replace("_", " ").toLowerCase(Locale.ENGLISH);
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            return getItems();
-        } else {
-            return Collections.emptyList();
-        }
-    }
 }

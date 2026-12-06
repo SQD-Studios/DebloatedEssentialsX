@@ -1,20 +1,33 @@
 package com.earth2me.essentials.commands;
 
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.utils.StringUtil;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.paper.Executor;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.entity.Player;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-public class Commandpowertoollist extends EssentialsCommand {
-    public Commandpowertoollist() {
-        super("powertoollist");
+@Command("powertoollist")
+@Aliases({"epowertoollist", "ptlist", "eptlist"})
+@Permission("essentials.powertoollist")
+public class Commandpowertoollist {
+    private final Essentials essentials;
+
+    public Commandpowertoollist(final Essentials essentials) {
+        this.essentials = essentials;
     }
 
-    @Override
-    protected void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
+    @Executes
+    void run(final @Executor Player player) {
+        essentials.recordCommand("powertoollist");
+        final User user = essentials.getUser(player);
         if (!user.hasPowerTools()) {
             user.sendTl("noPowerTools");
             return;

@@ -1,8 +1,5 @@
 package com.earth2me.essentials;
 
-import com.earth2me.essentials.commands.IEssentialsCommand;
-import com.earth2me.essentials.commands.NoChargeException;
-import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,29 +30,11 @@ public class ToggleTest {
     }
 
     private void runCommand(final String command, final User user, final String[] args) throws Exception {
-        final IEssentialsCommand cmd;
-
-        try {
-            cmd = (IEssentialsCommand) Essentials.class.getClassLoader().loadClass("com.earth2me.essentials.commands.Command" + command).newInstance();
-            cmd.setEssentials(ess);
-            cmd.run(server, user, command, null, args);
-        } catch (final NoChargeException ignored) {
-        }
-
+        StrokkCommandTestUtil.runCommand(command, ess, user.getBase(), args);
     }
 
     private void runConsoleCommand(final String command, final String[] args) throws Exception {
-        final IEssentialsCommand cmd;
-
-        final CommandSender sender = server.getConsoleSender();
-
-        try {
-            cmd = (IEssentialsCommand) Essentials.class.getClassLoader().loadClass("com.earth2me.essentials.commands.Command" + command).newInstance();
-            cmd.setEssentials(ess);
-            cmd.run(server, new CommandSource(ess, sender), command, null, args);
-        } catch (final NoChargeException ignored) {
-        }
-
+        StrokkCommandTestUtil.runCommand(command, ess, server.getConsoleSender(), args);
     }
 
     @Test

@@ -1,52 +1,82 @@
 package com.earth2me.essentials.commands;
 
 import com.earth2me.essentials.CommandSource;
+import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.Kit;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.adventure.AdventureUtil;
 import com.earth2me.essentials.utils.StringUtil;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.ess3.api.TranslatableException;
-import org.bukkit.Server;
+import net.strokkur.commands.Aliases;
+import net.strokkur.commands.Command;
+import net.strokkur.commands.CustomSuggestion;
+import net.strokkur.commands.Executes;
+import net.strokkur.commands.arguments.StringArg;
+import net.strokkur.commands.permission.Permission;
+import org.bukkit.command.CommandSender;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 
-public class Commandkit extends EssentialsCommand {
-    public Commandkit() {
-        super("kit");
+import static net.strokkur.commands.arguments.StringArgType.GREEDY;
+
+@Command("kit")
+@Aliases({"ekit", "kits", "ekits"})
+@Permission("essentials.kit")
+public class Commandkit {
+    private final Essentials ess;
+
+    public Commandkit(final Essentials essentials) {
+        ess = essentials;
     }
 
-    @Override
-    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 1) {
-            final String kitList = ess.getKits().listKits(ess, user);
-            user.sendTl(kitList.length() > 0 ? "kits" : "noKits", AdventureUtil.parsed(kitList));
-            throw new NoChargeException();
-        } else if (args.length > 1 && user.isAuthorized("essentials.kit.others")) {
-            giveKits(getPlayer(server, user, args, 1), user, StringUtil.sanitizeString(args[0].toLowerCase(Locale.ENGLISH)).trim());
-        } else {
-            giveKits(user, user, StringUtil.sanitizeString(args[0].toLowerCase(Locale.ENGLISH)).trim());
-        }
+    @Executes
+    void run(final CommandSender sender) {
+        execute(sender, "");
     }
 
-    @Override
-    public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 2) {
-            final String kitList = ess.getKits().listKits(ess, null);
-            sender.sendTl(kitList.length() > 0 ? "kits" : "noKits", AdventureUtil.parsed(kitList));
-            throw new NoChargeException();
-        } else {
-            final User userTo = getPlayer(server, args, 1, true, false);
+    @Executes
+    void run(final CommandSender sender, @KitSuggestions @StringArg(GREEDY) final String arguments) {
+        execute(sender, arguments);
+    }
 
-            for (final String kitName : args[0].toLowerCase(Locale.ENGLISH).split(",")) {
-                new Kit(kitName, ess).expandItems(userTo);
-
-                sender.sendTl("kitGiveTo", kitName, userTo.getDisplayName());
-                userTo.sendTl("kitReceive", kitName);
+    private void execute(final CommandSender commandSender, final String arguments) {
+        final CommandSource sender = new CommandSource(ess, commandSender);
+        try {
+            final String[] args = arguments.trim().isEmpty() ? new String[0] : arguments.trim().split("\\s+");
+            if (sender.isPlayer()) {
+                final User user = ess.getUser(sender.getPlayer());
+                if (args.length < 1) {
+                    final String kitList = ess.getKits().listKits(ess, user);
+                    user.sendTl(!kitList.isEmpty() ? "kits" : "noKits", AdventureUtil.parsed(kitList));
+                    return;
+                }
+                if (args.length > 1 && user.isAuthorized("essentials.kit.others")) {
+                    final User target = CommandTargetUtil.onlineUsers(ess, sender, args[1]).getFirst();
+                    giveKits(target, user, StringUtil.sanitizeString(args[0].toLowerCase(Locale.ENGLISH)).trim());
+                } else {
+                    giveKits(user, user, StringUtil.sanitizeString(args[0].toLowerCase(Locale.ENGLISH)).trim());
+                }
+            } else if (args.length < 2) {
+                final String kitList = ess.getKits().listKits(ess, null);
+                sender.sendTl(!kitList.isEmpty() ? "kits" : "noKits", AdventureUtil.parsed(kitList));
+            } else {
+                final User target = CommandTargetUtil.onlineUsers(ess, sender, args[1]).getFirst();
+                for (final String kitName : args[0].toLowerCase(Locale.ENGLISH).split(",")) {
+                    new Kit(kitName, ess).expandItems(target);
+                    sender.sendTl("kitGiveTo", kitName, target.getDisplayName());
+                    target.sendTl("kitReceive", kitName);
+                }
             }
+        } catch (final Exception exception) {
+            ess.showError(sender, exception, "kit");
         }
     }
 
@@ -95,33 +125,33 @@ public class Commandkit extends EssentialsCommand {
         }
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
-        if (args.length == 1) {
-            final List<String> options = new ArrayList<>();
-            // TODO: Move all of this to its own method
-            for (final String kitName : ess.getKits().getKitKeys()) {
-                if (!user.isAuthorized("essentials.kits." + kitName)) { // Only check perm, not time or money
-                    continue;
-                }
-                options.add(kitName);
-            }
-            return options;
-        } else if (args.length == 2 && user.isAuthorized("essentials.kit.others")) {
-            return getPlayers(user);
-        } else {
-            return Collections.emptyList();
-        }
+    @CustomSuggestion
+    public @interface KitSuggestions {
     }
 
-    @Override
-    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
+    @KitSuggestions
+    public static CompletableFuture<Suggestions> suggestArguments(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
+        final Essentials essentials = org.bukkit.plugin.java.JavaPlugin.getPlugin(Essentials.class);
+        final CommandSource sender = new CommandSource(essentials, context.getSource().getSender());
+        final String[] args = context.getInput().substring(builder.getStart()).split("\\s+", -1);
         if (args.length == 1) {
-            return new ArrayList<>(ess.getKits().getKitKeys()); // TODO: Move this to its own method
-        } else if (args.length == 2) {
-            return getPlayers(sender);
-        } else {
-            return Collections.emptyList();
+            for (final String kitName : essentials.getKits().getKitKeys()) {
+                if (sender.isPlayer() && !sender.isAuthorized("essentials.kits." + kitName)) {
+                    continue;
+                }
+                builder.suggest(kitName);
+            }
+            return builder.buildFuture();
         }
+        if (args.length == 2 && (!sender.isPlayer() || sender.isAuthorized("essentials.kit.others"))) {
+            final SuggestionsBuilder targetBuilder = builder.createOffset(builder.getStart() + args[0].length() + 1);
+            for (final User user : essentials.getOnlineUsers()) {
+                if (essentials.canInteractWith(sender, user)) {
+                    targetBuilder.suggest(user.getName());
+                }
+            }
+            return targetBuilder.buildFuture();
+        }
+        return builder.buildFuture();
     }
 }

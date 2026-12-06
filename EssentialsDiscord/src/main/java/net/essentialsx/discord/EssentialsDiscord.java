@@ -4,14 +4,11 @@ import com.earth2me.essentials.EssentialsLogger;
 import com.earth2me.essentials.IEssentials;
 import com.earth2me.essentials.IEssentialsModule;
 import com.earth2me.essentials.metrics.MetricsWrapper;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import net.essentialsx.discord.commands.CommanddiscordBrigadier;
+import net.essentialsx.discord.commands.CommanddiscordbroadcastBrigadier;
 import net.essentialsx.discord.interactions.InteractionControllerImpl;
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -71,6 +68,14 @@ public class EssentialsDiscord extends JavaPlugin implements IEssentialsModule {
         }
     }
 
+    @Override
+    public void onLoad() {
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS.newHandler(event -> {
+            CommanddiscordBrigadier.register(event.registrar(), this);
+            CommanddiscordbroadcastBrigadier.register(event.registrar(), this);
+        }));
+    }
+
     public static Logger getWrappedLogger() {
         try {
             return EssentialsLogger.getLoggerProvider("EssentialsDiscord");
@@ -98,6 +103,10 @@ public class EssentialsDiscord extends JavaPlugin implements IEssentialsModule {
         return ess;
     }
 
+    public JDADiscordService getJda() {
+        return jda;
+    }
+
     public DiscordSettings getSettings() {
         return settings;
     }
@@ -117,16 +126,4 @@ public class EssentialsDiscord extends JavaPlugin implements IEssentialsModule {
         }
     }
 
-    @Override
-    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
-        return ess.onCommandEssentials(sender, command, label, args, EssentialsDiscord.class.getClassLoader(), "net.essentialsx.discord.commands.Command",
-                "essentials.", jda);
-    }
-
-    @Nullable
-    @Override
-    public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String alias, @NotNull String[] args) {
-        return ess.onTabCompleteEssentials(sender, command, alias, args, EssentialsDiscord.class.getClassLoader(),
-                "net.essentialsx.discord.commands.Command", "essentials.", jda);
-    }
 }
